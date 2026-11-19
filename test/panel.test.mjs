@@ -129,17 +129,25 @@ test('F1: an invalid edit keeps the mounted frame and a matching valid edit reus
   });
   harness.controller.mount(harness.container);
   const frame = harness.frames[0];
+  const timer = harness.timers[0];
+  assert.equal(harness.controller.getSnapshot().status, 'loading');
+  assert.equal(timer.pending, true);
   const invalid = harness.controller.setConfig({ url: 'http://bad.example/', vault: 'v' });
   assert.equal(invalid.ok, false);
-  assert.equal(harness.controller.getSnapshot().status, 'invalid');
+  assert.equal(harness.controller.getSnapshot().status, 'loading');
+  assert.equal(harness.controller.getSnapshot().error, '');
   assert.equal(frame.disposed, false);
+  assert.equal(timer.pending, true);
   assert.equal(harness.container.children.length, 1);
 
   const restored = harness.controller.setConfig({ url: 'https://ob.example/?vault=v', vault: 'v' });
   assert.equal(restored.ok, true);
   assert.equal(harness.frames.length, 1);
+  assert.equal(harness.controller.getSnapshot().status, 'loading');
+  assert.equal(timer.pending, true);
+  frame.options.onLoad();
   assert.equal(harness.controller.getSnapshot().status, 'loaded');
-  assert.equal(harness.controller.getSnapshot().error, '');
+  assert.equal(timer.cleared, true);
 });
 
 test('F3: stale load/error/timeout callbacks cannot touch the current navigation', () => {
@@ -226,4 +234,123 @@ test('F2: an initial deep link keeps its file, extra query, and hash', () => {
   assert.equal(url.searchParams.get('file'), 'Projects/Probe.md');
   assert.equal(url.searchParams.get('x'), '1');
   assert.equal(url.hash, '#anchor');
+});
+
+
+test('B: a same-source save does not fake loaded and keeps the pending timer', () => {
+  const harness = makeHarness({
+    initial: { url: 'https://ob.example/?vault=v', vault: 'v' },
+    defaults: { url: 'https://ob.example/?vault=v', vault: 'v' }
+  });
+  harness.controller.mount(harness.container);
+  const frame = harness.frames[0];
+  const timer = harness.timers[0];
+  assert.equal(harness.controller.getSnapshot().status, 'loading');
+
+  const saved = harness.controller.setConfig({ url: 'https://ob.example/?vault=v', vault: 'v' });
+  assert.equal(saved.ok, true);
+  assert.equal(harness.frames.length, 1);
+  assert.equal(harness.controller.getSnapshot().status, 'loading');
+  assert.equal(timer.pending, true);
+
+  frame.options.onLoad();
+  assert.equal(harness.controller.getSnapshot().status, 'loaded');
+  assert.equal(timer.cleared, true);
+});
+
+test('B: a same-source save/reset keeps the real timeout; reload starts fresh', () => {
+  const harness = makeHarness({
+    initial: { url: 'https://ob.example/A', vault: 'v' },
+    defaults: { url: 'https://ob.example/A', vault: 'v' }
+  });
+  harness.controller.mount(harness.container);
+  const frame = harness.frames[0];
+  harness.timers[0].fire();
+  assert.equal(harness.controller.getSnapshot().status, 'timeout');
+
+  const saved = harness.controller.setConfig({ url: 'https://ob.example/A', vault: 'v' });
+  assert.equal(saved.ok, true);
+  assert.equal(harness.frames.length, 1);
+  assert.equal(frame.disposed, false);
+  assert.equal(harness.timers.length, 1);
+  assert.equal(harness.controller.getSnapshot().status, 'timeout');
+
+  harness.controller.reset();
+  assert.equal(harness.frames.length, 1);
+  assert.equal(harness.timers.length, 1);
+  assert.equal(harness.controller.getSnapshot().status, 'timeout');
+
+  harness.controller.reload();
+  assert.equal(harness.frames.length, 2);
+  assert.equal(harness.timers.length, 2);
+  assert.equal(harness.timers[1].pending, true);
+  assert.equal(harness.controller.getSnapshot().status, 'loading');
+});
+
+test('B: a same-source save preserves frame-error; reload starts a new navigation', () => {
+  const harness = makeHarness({
+    initial: { url: 'https://ob.example/A', vault: 'v' },
+    defaults: { url: 'https://ob.example/A', vault: 'v' }
+  });
+  harness.controller.mount(harness.container);
+  const frame = harness.frames[0];
+  frame.options.onError();
+  assert.equal(harness.controller.getSnapshot().status, 'error');
+
+  const saved = harness.controller.setConfig({ url: 'https://ob.example/A', vault: 'v' });
+  assert.equal(saved.ok, true);
+  assert.equal(harness.frames.length, 1);
+  assert.equal(harness.controller.getSnapshot().status, 'error');
+
+  harness.controller.reload();
+  assert.equal(harness.frames.length, 2);
+  assert.equal(harness.controller.getSnapshot().status, 'loading');
+});
+
+test('B: an invalid edit keeps the pending timer and restoring the same source lets it fire', () => {
+  const harness = makeHarness({
+    initial: { url: 'https://ob.example/A', vault: 'v' },
+    defaults: { url: 'https://ob.example/A', vault: 'v' }
+  });
+  harness.controller.mount(harness.container);
+  const frame = harness.frames[0];
+  const timer = harness.timers[0];
+
+  const invalid = harness.controller.setConfig({ url: 'http://bad.example/', vault: 'v' });
+  assert.equal(invalid.ok, false);
+  assert.equal(harness.controller.getSnapshot().status, 'loading');
+  assert.equal(harness.controller.getSnapshot().error, '');
+  assert.equal(frame.disposed, false);
+  assert.equal(timer.pending, true);
+
+  const restored = harness.controller.setConfig({ url: 'https://ob.example/A', vault: 'v' });
+  assert.equal(restored.ok, true);
+  assert.equal(harness.frames.length, 1);
+  assert.equal(harness.controller.getSnapshot().status, 'loading');
+  assert.equal(timer.pending, true);
+
+  timer.fire();
+  assert.equal(harness.controller.getSnapshot().status, 'timeout');
+});
+
+test('B: loading -> invalid HTTP -> same-source reset keeps the timer', () => {
+  const harness = makeHarness({
+    initial: { url: 'https://ob.example/A', vault: 'v' },
+    defaults: { url: 'https://ob.example/A', vault: 'v' }
+  });
+  harness.controller.mount(harness.container);
+  const timer = harness.timers[0];
+  assert.equal(harness.controller.getSnapshot().status, 'loading');
+  assert.equal(timer.pending, true);
+
+  const invalid = harness.controller.setConfig({ url: 'http://bad.example/', vault: 'v' });
+  assert.equal(invalid.ok, false);
+  harness.controller.reset();
+
+  assert.equal(harness.frames.length, 1);
+  assert.equal(timer.pending, true);
+  assert.equal(harness.controller.getSnapshot().status, 'loading');
+  timer.fire();
+  assert.equal(harness.controller.getSnapshot().status, 'timeout');
+  assert.notEqual(harness.controller.getSnapshot().status, 'loaded');
 });

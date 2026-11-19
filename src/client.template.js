@@ -108,6 +108,7 @@ window.__ModuleLoader__.load({
         event.preventDefault();
         const result = controller.setConfig({ url: draft.url, vault: draft.vault });
         if (result.ok) {
+          saveStoredConfig(result.config);
           setDraft(result.config);
           setSettingsOpen(false);
           setFormError('');
@@ -118,6 +119,7 @@ window.__ModuleLoader__.load({
 
       function reset(event) {
         event.preventDefault();
+        saveStoredConfig({});
         const next = controller.reset();
         setDraft(next);
         setSettingsOpen(false);

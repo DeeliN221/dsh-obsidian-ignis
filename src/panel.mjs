@@ -180,17 +180,23 @@ export function createPanelController(options = {}) {
     try {
       nextSource = { href: frameSource({ publicUrl: url, vault }), error: '' };
     } catch (caught) {
+      const message = errorMessage(caught);
+      if (frame) {
+        // An invalid edit fails only the form; the committed frame and its
+        // real navigation status/timer stay untouched.
+        return { ok: false, error: message, config: { ...config } };
+      }
       config = nextConfig;
-      error = errorMessage(caught);
+      error = message;
       status = 'invalid';
       if (timer) {
         timer.dispose();
         timer = null;
       }
       emit();
-      return { ok: false, error, config: { ...config } };
+      return { ok: false, error: message, config: { ...config } };
     }
-    const changed = nextSource.href !== currentFrameSource;
+    const sameSource = Boolean(frame) && nextSource.href === currentFrameSource;
     config = nextConfig;
     source = nextSource;
     error = '';
@@ -200,11 +206,12 @@ export function createPanelController(options = {}) {
         status = 'loading';
         emit();
       }
-    } else if (changed) {
-      navigate(source, { force: true, nonce: 0 });
-    } else {
-      status = 'loaded';
+    } else if (sameSource) {
+      // A same-source save updates configuration only; the real navigation
+      // status and timer (loading/timeout/error/loaded) are preserved.
       emit();
+    } else {
+      navigate(source, { force: true, nonce: 0 });
     }
     return { ok: true, config: { ...config }, source: { ...source } };
   }
@@ -232,7 +239,7 @@ export function createPanelController(options = {}) {
     } else if (source.href !== currentFrameSource) {
       navigate(source, { force: true, nonce: 0 });
     } else {
-      status = 'loaded';
+      // Same-source reset preserves the real navigation status/timer.
       emit();
     }
     return { ...config };

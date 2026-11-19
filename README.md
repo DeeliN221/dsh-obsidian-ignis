@@ -1,4 +1,4 @@
-# dsh-obsidian-ignis（候选 0.2.1）
+# dsh-obsidian-ignis（候选 0.2.2）
 
 DSH Web 右侧工作区里的 Obsidian/Ignis 面板。直接嵌入既有的
 `https://ob.xbugs.site/` 入口，复用浏览器当前的 Ignis/Authelia 会话；
@@ -67,6 +67,19 @@ React 组件只是它的薄视图。
   有效地址时复用原 frame，不重建。
 - 有效地址改变或显式 reload → 新 frame + 新 generation。
 
+## 配置持久化与同源状态（A/B）
+
+- 保存：只有控制器 `setConfig` 返回 `ok` 才写 `localStorage`；非法表单只显示
+  formError，不写 storage、不破坏已提交 frame/计时。
+- 重置：清空保存配置（`saveStoredConfig({})`），新面板回到候选默认；storage
+  受限时 save/reset 仍能完成当前导航，`setItem` 异常被 try/catch 吞掉。
+- 同源保存/恢复默认：只更新配置，不伪造 `loaded`；loading/timeout/error 保留
+  真实状态和 timer；只有匹配代次的 iframe load 事件才置 loaded。
+- 初始非法 URL 仍可从设置恢复并挂载（F1 保持）。
+- 回归测试执行**实际构建后的 client 模板**的 save/reset 回调（最小 React/DOM
+  harness，不是浏览器），验证同 storage 新建面板恢复 URL/vault/file/hash、
+  reset 清空、storage 受限仍导航，以及只有 iframe load 才显示 loaded。
+
 ## 安全边界
 
 - host 半侧 `lib/index.mjs` 是空 `apply()`：没有 HTTP 路由、WebSocket
@@ -84,7 +97,7 @@ React 组件只是它的薄视图。
 ```sh
 npm run build   # 生成 dist/client.js（惰性 CJS DSH client bundle）
 npm run check   # manifest、direct-only、空 host、rightbar、controller、bundle 静态检查
-npm test        # build + node:test（16 个用例）
+npm test        # build + node:test（25 个用例）
 ```
 
 覆盖：
@@ -101,6 +114,8 @@ npm test        # build + node:test（16 个用例）
   query/hash 保留；表单 vault > 表单 URL vault。
 - F3：新 frame 只在有效 source 改变或显式 reload 时创建；旧 frame 的
   load/error/timeout 不能改新状态；收起/切 tab/A→B→A 保留；关闭 X 销毁。
+- A/B：save 成功才持久化、reset 清空、storage 受限仍导航；同源 save/reset 保留
+  真实导航状态；非法表单只 formError；只有匹配 load 才 loaded。
 - R4/R5：仅 https 直连；无 proxy/upstream；host 无网络；client bundle 无
   Authorization/Cookie/CSP/XFO 处理；experimental 代理源码标记
   NOT DELIVERED 且不交付。
