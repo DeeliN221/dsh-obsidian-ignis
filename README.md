@@ -1,74 +1,100 @@
-# Obsidian Ignis DSH Web Client 原型
+# dsh-obsidian-ignis（候选 0.2.0）
 
-这是一个只包含浏览器侧代码的 DSH Web Client 原型。它提供一个侧栏入口和 `main` 面板，用来展示、保存并打开配置的 Ignis URL。
+DSH Web 右侧工作区里的 Obsidian/Ignis 面板。它直接嵌入既有的
+`https://ob.xbugs.site/` 入口，复用浏览器当前的 Ignis/Authelia 会话；
+不启动代理、不访问内部 Ignis 地址、不改变上游认证或安全响应头。
 
-本目录是唯一写入范围：`/data/workspace/state/obsidian-ignis-dsh/candidate/client`。本原型没有 Host 半侧、Cordis patch、profile 修改、Vault 写入或生产安装步骤。
+> 本目录是候选交付，未安装到任何 profile。实机登录、CSP、WebSocket 与
+> 真实编辑验收由主管在维护窗口联合完成；本轮不声称 G1 通过。
 
-## 功能
+## 为什么在右侧而不是主面板
 
-- 通过 `dsh.client.platform: "web"` 和 `./client` 导出接入 DSH Web Client。
-- 注册 `sidebar.panellist` 侧栏入口以及对应的 root `main` 面板。
-- 通过 `URL` 和 `URLSearchParams` 构造链接，不接受 `javascript:`, `data:` 或 `file:` 等协议。
-- 为笔记库链接附加 `vault` 查询参数，为当前文件链接附加 `vault` 和 `file` 查询参数；已有查询参数和 hash 会保留。
-- 提供浏览器本地配置保存、顶层新标签页打开，以及可选的 iframe 兼容性试验。
-- iframe 试验默认采用 sandbox，并且始终显示顶层打开回退。载入事件只表示浏览器报告了载入，不代表 CSP、Cookie、登录态或 WebSocket 已兼容。
-- `pnpm run lint`、`pnpm run typecheck`、`pnpm run build` 均使用 Node.js 内置能力，不要求在生产 profile 安装依赖。
+聊天必须保留。面板注册为 DSH 右侧栏的真实 tab：
 
-## 配置来源
+- `ctx.sidebarRightTabs.register({ id, kind, keepMounted: true, ... })`
+- `sidebar.right.pane.tab` 注册面板本体
+- 左侧栏底部新增 `sidebar.footer.action` 按钮，点击调用
+  `ctx.sidebarRight.openTab(kind)`，把 Obsidian 打开在聊天右侧
 
-面板会按以下顺序读取非空值：当前 DSH 页面查询参数、`globalThis.__DSH_IGNIS_CONFIG__`、浏览器 `localStorage`。
+不注册 `main`、不注册 `sidebar.panellist`，因此不会替换对话主面板。
 
-```js
-globalThis.__DSH_IGNIS_CONFIG__ = {
-  url: 'https://ignis.example/',
-  vault: '我的笔记库',
-  currentFile: 'Projects/今天.md'
-}
-```
+`keepMounted: true` 是 DSH 右侧栏的官方保活契约：切到别的 tab、收起
+右栏或切换会话时，body 保持挂载、仅隐藏，不销毁 iframe。面板内部再用
+`createStableFrame()` 保证同一个 iframe 元素只创建一次，source 变化只改
+`src`，不会重建实例。
 
-也支持在 DSH 页面 URL 中预填：
+## 配置优先级
 
-- `ignisUrl`：Ignis 基础 URL。
-- `ignisVault`：笔记库名称。
-- `ignisFile`：当前文件路径。
+从高到低：
 
-面板中的保存按钮只写浏览器本地存储，不写 DSH Host profile。不要把用户名、密码或长期凭据放进 URL。
+1. DSH 页面 URL 参数 `ignisUrl` / `ignisVault`
+2. `globalThis.__DSH_IGNIS_CONFIG__` 的 `url` / `vault`
+3. 面板设置保存到浏览器 `localStorage` 的配置
+4. 候选默认：`https://ob.xbugs.site/` + `zz-tasknotes-p1-20261119`
 
-## URL 参数约定
+显式 `ignisVault` 一定生效；没有显式值时落到独立的候选测试库，
+**不会**回落到真实库 `notes`。地址必须是 `https://`，否则设置表单报错。
 
-当前 Ignis URL 参数是原型约定，尚未由 Ignis 服务端 API 文档确认：
+## 安全边界
 
-- 笔记库：`<ignis-url>?vault=<encoded-vault>`。
-- 当前文件：`<ignis-url>?vault=<encoded-vault>&file=<encoded-path>`。
+- host 半侧 `lib/index.mjs` 是空 `apply()`：没有 HTTP 路由、WebSocket
+  upgrade、代理或服务，不形成新的信任边界。
+- 不转发 DSH 的 Cookie/Authorization，不读取内部 Ignis 端口。
+- 不剥离 Ignis 的 CSP/X-Frame-Options/Origin；iframe 直接走现有
+  Authelia 入口。
+- iframe 使用 `sandbox` 且不授予 top navigation；只允许脚本、表单、
+  弹窗、下载、同源存储与剪贴板能力。
+- iframe 载入事件只表示浏览器报告 load，不代表 Ignis 登录或编辑成功；
+  超时/错误时提示用“新标签打开”完成登录。
 
-如果 Ignis 实际使用不同的路由或参数名，需要在确认接口后调整 `src/url.mjs`，不会自动猜测服务端行为。
-
-## 构建
+## 构建与测试
 
 ```sh
-pnpm run lint
-pnpm run typecheck
-pnpm run build
+npm run build   # 生成 dist/client.js（惰性 CJS DSH client bundle）
+npm run check   # manifest、direct-only、空 host、rightbar、bundle 静态检查
+npm test        # build + node:test（9 个用例）
 ```
 
-构建产物是 `dist/client.js`，它是 DSH 惰性 CJS 浏览器 bundle：执行脚本时只注册 `window.__ModuleLoader__.load(...)`，真正的模块副作用在 materialize 时发生。`package.json` 的 `exports["./client"]` 指向该产物。
+覆盖：
 
-`typecheck` 在没有 TypeScript 依赖的候选目录中执行 JavaScript 语法、manifest contract 和 URL contract 检查；它不是对 DSH Host 的运行时集成证明。
+- R0：只注册 `sidebar.right.pane.tab` / `sidebarRightTabs` /
+  `sidebar.footer.action`，不注册 `main` / `sidebar.panellist`。
+- R1：tab 类型声明 `keepMounted: true`；`createStableFrame` 在重复 mount
+  与 source 变化后仍是同一个 iframe 元素。
+- R2：load 清计时器；source 变化重挂；旧 token 的迟到 load 不清新计时器；
+  load 不被当作登录成功。
+- R3：`ignisVault` > runtime > storage > 默认；默认独立库
+  `zz-tasknotes-p1-20261119`，不回落 `notes`。
+- R4/R5：仅 https 直连；无 proxy/upstream；host 无网络；client bundle 无
+  Authorization/Cookie/CSP/XFO 处理；experimental 代理源码标记
+  NOT DELIVERED 且不交付。
 
-## 已知阻塞和未验证项
+## 打包、安装与回退
 
-1. 当前 runtime 中没有找到 `@deepseek-ai/dsh-client-ui-slots` 包目录；已核对 `/app/runtime/node_modules/.pnpm` 及 layout consumer 的依赖链接。manifest 仍按现有 `dsh-task-center` 客户端约定声明该注入项，但完整 DSH 激活需要 Host 提供该 Slots 模块。
-2. 当前没有已核实的 Ignis URL 路由/参数合同，因此 `vault` 与 `file` 是可替换的原型约定；不能据此宣称已连通真实 Ignis。
-3. DSH 当前已核实的浏览器客户端 API 没有提供“当前 Obsidian 文件”的通用上下文来源。本原型通过配置、页面查询参数或面板输入接收当前文件，不会假设 `ctx` 内存在 Obsidian/Vault 服务。
-4. iframe 的跨源行为无法仅由客户端判断。CSP `frame-ancestors`、Cookie `SameSite`、认证重定向和 WebSocket policy 都可能让嵌入失败；失败或空白时请使用面板显示的顶层 URL。
-5. 本目录没有修改 DSH Host candidate、真实 Vault、`/data/dsh/profiles`、NAS 服务或生产 profile，也没有启动替代 Web server。
+本轮只做本地包：
 
-## 文件
+```sh
+npm pack --pack-destination /data/workspace/state/obsidian-ignis-dsh/ui-integration
+```
 
-- `package.json`：DSH Web manifest、导出和本地检查脚本。
-- `src/client.template.js`：侧栏、面板、顶层链接和 iframe 实验入口。
-- `src/url.mjs`：协议校验与 Ignis URL 参数构造。
-- `src/client.css`：响应式、焦点、错误状态和 iframe 预览样式。
-- `scripts/build.mjs`：将 URL helper 和 CSS 内联到 `dist/client.js`。
-- `scripts/typecheck.mjs`：Node 语法、manifest 和 URL contract 检查。
-- `scripts/lint.mjs`：客户端边界、可访问性入口和危险模式检查。
+安装（由主管在维护窗口按 profile 写锁执行，本轮不执行）：
+
+1. 将 tarball 放入 `/data/dsh/plugins`，在 web profile 以 `file:` 依赖安装；
+2. 把 `dsh-obsidian-ignis` 加入 `dsh.profile.bundles`；
+3. 重载/重启后刷新 `https://dsh.nas.xbugs.site/`，从左侧栏底部打开
+   Obsidian，在右侧栏确认 tab。
+
+回退：从 `dsh.profile.bundles` 移除该 bundle、移除依赖，按既有维护流程
+重载；不涉及 Vault 数据。上一轮 0.1.0 的安装与旧路由残留由主管处理，
+本候选不修改已安装包或 profile。
+
+## 限制
+
+- 跨域 iframe 内部状态不可由 DSH 读取，面板只能展示 load/timeout，不
+  能证明登录、CSP、WebSocket 或编辑成功。
+- Ignis 的 vault 切换会尝试导航父页；sandbox 阻止 top navigation，因此
+  候选按 URL 直达单个独立测试库。
+- 默认库 `zz-tasknotes-p1-20261119` 需在 Ignis 侧存在；不存在时显示
+  Vault Manager，不静默回落到 `notes`。
+- `experimental/proxy-unsupported.mjs` 仅为审计保留，不导入、不打包、
+  不得启用。

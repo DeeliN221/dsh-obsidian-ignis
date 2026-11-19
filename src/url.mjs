@@ -5,6 +5,14 @@ export const IGNIS_QUERY_KEYS = Object.freeze({
   file: 'file'
 });
 
+export function stringValue(value) {
+  return typeof value === 'string' ? value.trim() : '';
+}
+
+export function firstValue(...values) {
+  return values.map(stringValue).find(Boolean) || '';
+}
+
 function text(value) {
   return typeof value === 'string' ? value.trim() : '';
 }
@@ -37,7 +45,7 @@ export function parseIgnisUrl(value) {
 }
 
 /**
- * Build a target URL using Ignis's provisional `vault` and `file` parameters.
+ * Build a target URL using Ignis's documented vault query parameter.
  * Existing query parameters and the hash are preserved.
  * @param {unknown} base
  * @param {{ vault?: unknown, currentFile?: unknown, target?: 'library'|'file' }} options
