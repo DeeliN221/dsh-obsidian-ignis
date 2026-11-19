@@ -69,3 +69,32 @@ export function buildIgnisUrl(base, options = {}) {
 
   return url.toString();
 }
+
+/**
+ * Read the vault already present in a selected Ignis URL.
+ * An absent or invalid URL yields an empty string, never a fallback.
+ * @param {unknown} value
+ * @returns {string}
+ */
+export function vaultFromUrl(value) {
+  try {
+    return stringValue(parseIgnisUrl(value).searchParams.get('vault'));
+  } catch (error) {
+    return '';
+  }
+}
+
+/**
+ * Set the vault on an Ignis URL while preserving every other query parameter
+ * and the hash. This is the deep-link-safe builder: a file, x, or anchor the
+ * user selected stays in the URL.
+ * @param {unknown} base
+ * @param {{ vault?: unknown }} [options]
+ * @returns {string}
+ */
+export function buildIgnisSource(base, { vault } = {}) {
+  const url = parseIgnisUrl(base);
+  const value = stringValue(vault);
+  if (value) url.searchParams.set('vault', value);
+  return url.toString();
+}

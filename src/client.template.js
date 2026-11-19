@@ -7,6 +7,7 @@ window.__ModuleLoader__.load({
 
     /*__URL_HELPERS__*/
     /*__FRAME_HELPERS__*/
+    /*__PANEL_HELPERS__*/
 
     const PACKAGE_ID = 'dsh-obsidian-ignis';
     const TAB_ID = PACKAGE_ID;
@@ -14,13 +15,7 @@ window.__ModuleLoader__.load({
     const TAB_TITLE = 'Obsidian';
     const STORAGE_KEY = 'dsh-obsidian-ignis.config';
     const STYLE_TEXT = '__IGNIS_CSS_PLACEHOLDER__';
-    const LOAD_HINT_MS = 15000;
     const INJECT = ['slots'];
-
-    function errorMessage(error) {
-      if (error instanceof Error && error.message) return error.message;
-      return typeof error === 'string' && error ? error : '未知错误。';
-    }
 
     function readStoredConfig() {
       if (typeof window === 'undefined') return {};
@@ -71,75 +66,38 @@ window.__ModuleLoader__.load({
       }, h(IgnisIcon, { size: 16 }), wide ? h('span', { className: 'ignis-footer-label' }, 'Obsidian') : null);
     }
 
+    function statusText(status) {
+      if (status === 'loaded') return '浏览器已报告 iframe 载入；这不代表 Ignis 登录或编辑成功。';
+      if (status === 'timeout') return '等待超时：可能未登录、被 CSP 阻止或网络不可达。';
+      if (status === 'error') return 'iframe 报告载入错误；请在新标签页核对。';
+      if (status === 'invalid') return 'Ignis 地址不可用。';
+      return '正在载入 Ignis…';
+    }
+
     function ObsidianPanel() {
-      const [config, setConfig] = React.useState(() => initialConfig({
-        search: typeof window === 'undefined' ? '' : window.location.search,
-        runtime: typeof globalThis === 'undefined' ? {} : globalThis.__DSH_IGNIS_CONFIG__,
-        stored: readStoredConfig()
-      }));
-      const [draft, setDraft] = React.useState({ url: config.url, vault: config.vault });
-      const [settingsOpen, setSettingsOpen] = React.useState(false);
-      const [formError, setFormError] = React.useState('');
-      const [reloadNonce, setReloadNonce] = React.useState(0);
-      const [status, setStatus] = React.useState('loading');
-      const containerRef = React.useRef(null);
-      const frameRef = React.useRef(null);
-      const timerRef = React.useRef(null);
-      const tokenRef = React.useRef(0);
-      const onLoadRef = React.useRef(() => {});
-
-      const source = React.useMemo(() => {
-        try {
-          return { href: frameSource({ publicUrl: config.url, vault: config.vault }), error: '' };
-        } catch (error) {
-          return { href: '', error: errorMessage(error) };
-        }
-      }, [config.url, config.vault]);
-
-      const frameUrl = React.useMemo(() => {
-        if (!source.href) return '';
-        return withReloadToken(source.href, reloadNonce);
-      }, [source.href, reloadNonce]);
-
-      onLoadRef.current = () => {
-        const timer = timerRef.current;
-        if (timer) timer.loaded(tokenRef.current);
-        setStatus('loaded');
-      };
-
-      React.useEffect(() => {
-        const frame = createStableFrame({
+      const controllerRef = React.useRef(null);
+      if (!controllerRef.current) {
+        controllerRef.current = createPanelController({
           document: window.document,
-          title: 'Obsidian（Ignis）',
-          onLoad: () => onLoadRef.current(),
-          onError: () => setStatus('error')
+          initial: initialConfig({
+            search: window.location.search,
+            runtime: globalThis.__DSH_IGNIS_CONFIG__,
+            stored: readStoredConfig()
+          }),
+          defaults: initialConfig({ search: '', runtime: {}, stored: {} })
         });
-        frameRef.current = frame;
-        frame.mount(containerRef.current);
-        return () => {
-          frame.dispose();
-          frameRef.current = null;
-          if (timerRef.current) {
-            timerRef.current.dispose();
-            timerRef.current = null;
-          }
-        };
-      }, []);
+      }
+      const controller = controllerRef.current;
+      const snapshot = React.useSyncExternalStore(controller.subscribe, controller.getSnapshot);
+      const containerRef = React.useRef(null);
+      const [settingsOpen, setSettingsOpen] = React.useState(false);
+      const [draft, setDraft] = React.useState({ url: snapshot.config.url, vault: snapshot.config.vault });
+      const [formError, setFormError] = React.useState('');
 
       React.useEffect(() => {
-        const frame = frameRef.current;
-        if (!frame || !frameUrl) return undefined;
-        if (timerRef.current) timerRef.current.dispose();
-        const timer = createLoadTimer({ delay: LOAD_HINT_MS, onTimeout: () => setStatus('timeout') });
-        timerRef.current = timer;
-        tokenRef.current = timer.setSource();
-        setStatus('loading');
-        frame.setSource(frameUrl);
-        return () => {
-          timer.dispose();
-          if (timerRef.current === timer) timerRef.current = null;
-        };
-      }, [frameUrl]);
+        controller.mount(containerRef.current);
+        return () => controller.dispose();
+      }, []);
 
       function update(field, event) {
         setDraft({ ...draft, [field]: event.target.value });
@@ -148,107 +106,102 @@ window.__ModuleLoader__.load({
 
       function save(event) {
         event.preventDefault();
-        try {
-          const next = {
-            url: stringValue(draft.url) || DEFAULT_PUBLIC_URL,
-            vault: stringValue(draft.vault) || DEFAULT_VAULT
-          };
-          frameSource({ publicUrl: next.url, vault: next.vault });
-          saveStoredConfig(next);
-          setConfig(next);
-          setDraft(next);
+        const result = controller.setConfig({ url: draft.url, vault: draft.vault });
+        if (result.ok) {
+          setDraft(result.config);
           setSettingsOpen(false);
           setFormError('');
-        } catch (error) {
-          setFormError(errorMessage(error));
+        } else {
+          setFormError(result.error);
         }
       }
 
       function reset(event) {
         event.preventDefault();
-        saveStoredConfig({});
-        const next = initialConfig({ search: '', runtime: {}, stored: {} });
-        setConfig(next);
+        const next = controller.reset();
         setDraft(next);
         setSettingsOpen(false);
         setFormError('');
       }
 
       function reload() {
-        setReloadNonce((value) => value + 1);
+        controller.reload();
       }
 
-      const statusText = status === 'loaded'
-        ? '浏览器已报告 iframe 载入；这不代表 Ignis 登录或编辑成功。'
-        : status === 'timeout'
-          ? '等待超时：可能未登录、被 CSP 阻止或网络不可达。'
-          : status === 'error'
-            ? 'iframe 报告载入错误；请在新标签页核对。'
-            : '正在载入 Ignis…';
+      const source = snapshot.source;
+      const error = snapshot.error;
+      const status = snapshot.status;
+      const label = statusText(status);
 
-      return h('section', { className: 'ignis-panel', 'data-dsh-obsidian-panel': '1' },
-        h('style', null, STYLE_TEXT),
-        h('header', { className: 'ignis-toolbar' },
-          h('div', { className: 'ignis-title' },
-            h('span', { className: 'ignis-mark' }, h(IgnisIcon, { size: 16 })),
-            h('span', { className: 'ignis-name' }, 'Obsidian'),
-            h('span', { className: 'ignis-mode', title: '右侧工作区 · 直连 ' + DEFAULT_PUBLIC_URL }, '右侧工作区')),
-          h('div', { className: 'ignis-actions' },
-            h('button', {
-              type: 'button',
-              className: 'ignis-button',
-              onClick: reload,
-              'aria-label': '重新载入 Obsidian'
-            }, '重新载入'),
-            source.href ? h('a', {
-              className: 'ignis-button ignis-link',
-              href: source.href,
-              target: '_blank',
-              rel: 'noopener noreferrer',
-              'aria-label': '在新标签页打开 Ignis'
-            }, '新标签打开') : null,
-            h('button', {
-              type: 'button',
-              className: 'ignis-button',
-              'aria-expanded': settingsOpen ? 'true' : 'false',
-              onClick: () => setSettingsOpen(!settingsOpen)
-            }, '设置'))),
-        settingsOpen ? h('form', { className: 'ignis-settings', onSubmit: save },
-          h('label', { className: 'ignis-field' },
-            h('span', null, 'Ignis 地址（仅 https）'),
-            h('input', {
-              type: 'url',
-              inputMode: 'url',
-              autoComplete: 'url',
-              spellCheck: false,
-              placeholder: DEFAULT_PUBLIC_URL,
-              value: draft.url,
-              onChange: (event) => update('url', event)
-            })),
-          h('label', { className: 'ignis-field' },
-            h('span', null, '笔记库（候选独立测试库）'),
-            h('input', {
-              type: 'text',
-              placeholder: DEFAULT_VAULT,
-              value: draft.vault,
-              onChange: (event) => update('vault', event)
-            })),
-          formError ? h('p', { className: 'ignis-form-error', role: 'alert' }, formError) : null,
-          h('div', { className: 'ignis-settings-actions' },
-            h('button', { type: 'submit', className: 'ignis-button ignis-button--primary' }, '保存并载入'),
-            h('button', { type: 'button', className: 'ignis-button', onClick: reset }, '恢复默认'))) : null,
-        source.error
-          ? h('div', { className: 'ignis-error', role: 'alert' },
-              h('h2', null, 'Ignis 地址不可用'),
-              h('p', null, source.error))
-          : h('div', { className: 'ignis-frame-wrap' },
-              h('div', { className: 'ignis-frame-container', ref: containerRef }),
-              h('p', { className: 'ignis-status', role: 'status', title: statusText }, statusText),
-              status === 'timeout' || status === 'error'
-                ? h('div', { className: 'ignis-hint', role: 'status' },
-                    h('span', null, '请在新标签页完成 Ignis/Authelia 登录后回到此面板；iframe 载入事件不代表登录成功。'),
-                    source.href ? h('a', { href: source.href, target: '_blank', rel: 'noopener noreferrer' }, '在新标签页打开') : null)
-                : null));
+      return h('section', {
+        className: 'ignis-panel',
+        'data-dsh-obsidian-panel': '1',
+        'data-ignis-generation': String(snapshot.generation)
+      },
+      h('style', null, STYLE_TEXT),
+      h('header', { className: 'ignis-toolbar' },
+        h('div', { className: 'ignis-title' },
+          h('span', { className: 'ignis-mark' }, h(IgnisIcon, { size: 16 })),
+          h('span', { className: 'ignis-name' }, 'Obsidian'),
+          h('span', { className: 'ignis-mode', title: '右侧工作区 · 直连 ' + DEFAULT_PUBLIC_URL }, '右侧工作区')),
+        h('div', { className: 'ignis-actions' },
+          h('button', {
+            type: 'button',
+            className: 'ignis-button',
+            onClick: reload,
+            'aria-label': '重新载入 Obsidian'
+          }, '重新载入'),
+          source.href ? h('a', {
+            className: 'ignis-button ignis-link',
+            href: source.href,
+            target: '_blank',
+            rel: 'noopener noreferrer',
+            'aria-label': '在新标签页打开 Ignis'
+          }, '新标签打开') : null,
+          h('button', {
+            type: 'button',
+            className: 'ignis-button',
+            'aria-expanded': settingsOpen ? 'true' : 'false',
+            onClick: () => setSettingsOpen(!settingsOpen)
+          }, '设置'))),
+      settingsOpen ? h('form', { className: 'ignis-settings', onSubmit: save },
+        h('label', { className: 'ignis-field' },
+          h('span', null, 'Ignis 地址（仅 https）'),
+          h('input', {
+            type: 'url',
+            inputMode: 'url',
+            autoComplete: 'url',
+            spellCheck: false,
+            placeholder: DEFAULT_PUBLIC_URL,
+            value: draft.url,
+            onChange: (event) => update('url', event)
+          })),
+        h('label', { className: 'ignis-field' },
+          h('span', null, '笔记库（留空跟随地址/默认）'),
+          h('input', {
+            type: 'text',
+            placeholder: DEFAULT_VAULT,
+            value: draft.vault,
+            onChange: (event) => update('vault', event)
+          })),
+        formError ? h('p', { className: 'ignis-form-error', role: 'alert' }, formError) : null,
+        h('div', { className: 'ignis-settings-actions' },
+          h('button', { type: 'submit', className: 'ignis-button ignis-button--primary' }, '保存并载入'),
+          h('button', { type: 'button', className: 'ignis-button', onClick: reset }, '恢复默认'))) : null,
+      h('div', { className: 'ignis-frame-wrap' },
+        h('div', {
+          className: 'ignis-frame-container' + (error ? ' ignis-frame-container--hidden' : ''),
+          ref: containerRef
+        }),
+        error ? h('div', { className: 'ignis-error', role: 'alert' },
+          h('h2', null, 'Ignis 地址不可用'),
+          h('p', null, error)) : null,
+        !error ? h('p', { className: 'ignis-status', role: 'status', title: label }, label) : null,
+        !error && (status === 'timeout' || status === 'error')
+          ? h('div', { className: 'ignis-hint', role: 'status' },
+              h('span', null, '请在新标签页完成 Ignis/Authelia 登录后回到此面板；iframe 载入事件不代表登录成功。'),
+              source.href ? h('a', { href: source.href, target: '_blank', rel: 'noopener noreferrer' }, '在新标签页打开') : null)
+          : null));
     }
 
     function openObsidian(ctx) {

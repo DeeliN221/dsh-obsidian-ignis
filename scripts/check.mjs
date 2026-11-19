@@ -7,7 +7,7 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (path) => readFile(resolve(root, path), 'utf8');
 const manifest = JSON.parse(await read('package.json'));
 
-if (manifest.version !== '0.2.0') throw new Error('candidate version must be 0.2.0');
+if (manifest.version !== '0.2.1') throw new Error('candidate version must be 0.2.1');
 if (manifest.dsh?.manifestVersion !== 1) throw new Error('manifestVersion must be 1');
 if (manifest.dsh?.client?.platform !== 'web') throw new Error('dsh.client.platform must be web');
 if (manifest.exports?.['./client'] !== './dist/client.js') throw new Error('exports ./client must point at dist/client.js');
@@ -31,12 +31,12 @@ if (!/export\s+const\s+name/.test(host)) throw new Error('host half must export 
 
 const experimental = await read('experimental/proxy-unsupported.mjs');
 if (!/NOT DELIVERED/i.test(experimental)) throw new Error('experimental proxy must be marked NOT DELIVERED');
-for (const file of ['lib/index.mjs', 'src/client.template.js', 'src/frame.mjs', 'src/url.mjs', 'scripts/build.mjs']) {
+for (const file of ['lib/index.mjs', 'src/client.template.js', 'src/frame.mjs', 'src/panel.mjs', 'src/url.mjs', 'scripts/build.mjs']) {
   const text = await read(file);
   if (/proxy-unsupported|createProxy/.test(text)) throw new Error(file + ' must not import the unsupported proxy');
 }
 
-for (const file of ['lib/index.mjs', 'dist/client.js', 'experimental/proxy-unsupported.mjs']) {
+for (const file of ['lib/index.mjs', 'src/panel.mjs', 'dist/client.js', 'experimental/proxy-unsupported.mjs']) {
   execFileSync(process.execPath, ['--check', resolve(root, file)], { stdio: 'inherit' });
 }
 
@@ -46,6 +46,9 @@ const required = [
   'sidebarRightTabs',
   'keepMounted: true',
   'sidebar.footer.action',
+  'createPanelController',
+  'ignis-frame-container',
+  'data-ignis-generation',
   'zz-tasknotes-p1-20261119',
   'https://ob.xbugs.site/',
   '重新载入',
@@ -68,10 +71,19 @@ const forbidden = [
 for (const marker of forbidden) {
   if (client.includes(marker)) throw new Error('client bundle must not contain ' + marker);
 }
-if (client.includes('/*__URL_HELPERS__*/') || client.includes('/*__FRAME_HELPERS__*/') || client.includes('__IGNIS_CSS_PLACEHOLDER__')) {
+if (client.includes('/*__URL_HELPERS__*/') || client.includes('/*__FRAME_HELPERS__*/') || client.includes('/*__PANEL_HELPERS__*/') || client.includes('__IGNIS_CSS_PLACEHOLDER__')) {
   throw new Error('build placeholders remain');
 }
 if (!client.includes('__ModuleLoader__.load')) throw new Error('client bundle is not a lazy DSH bundle');
 
+const panel = await read('src/panel.mjs');
+for (const marker of ['generation', 'handleLoad', 'handleError', 'handleTimeout', 'navGeneration', 'mount(container)']) {
+  if (!panel.includes(marker)) throw new Error('panel controller is missing ' + marker);
+}
+const frame = await read('src/frame.mjs');
+if (!frame.includes('buildIgnisSource') || !frame.includes('vaultFromUrl')) throw new Error('frame helpers must preserve deep-link URL data');
+const url = await read('src/url.mjs');
+if (!url.includes('buildIgnisSource') || !url.includes('vaultFromUrl')) throw new Error('url helpers must preserve deep-link URL data');
+
 await access(resolve(root, 'dist/client.js'));
-console.log('check: manifest, direct-only patch, empty host, rightbar tab, and client bundle OK');
+console.log('check: manifest, direct-only patch, empty host, rightbar tab, controller, and client bundle OK');

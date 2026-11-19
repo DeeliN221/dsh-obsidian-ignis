@@ -21,6 +21,7 @@ test('R0: the panel registers in the real right sidebar, not the main workspace'
 
 test('R4/R5: delivery is direct-only with no proxy, host route, or auth material', async () => {
   const manifest = JSON.parse(await read('package.json'));
+  assert.equal(manifest.version, '0.2.1');
   assert.ok(manifest.files.includes('lib/index.mjs'));
   assert.ok(!manifest.files.some((entry) => /proxy|experimental/.test(entry)));
 
@@ -38,6 +39,27 @@ test('R4/R5: delivery is direct-only with no proxy, host route, or auth material
 
   const experimental = await read('experimental/proxy-unsupported.mjs');
   assert.match(experimental, /NOT DELIVERED/);
+});
+
+test('F1: the frame container is always rendered and the error state is separate', async () => {
+  const template = await read('src/client.template.js');
+  assert.match(template, /createPanelController/);
+  assert.match(template, /ignis-frame-container/);
+  assert.match(template, /ignis-error/);
+  assert.doesNotMatch(template, /source\.error \? h\('div', \{ className: 'ignis-frame-wrap'/);
+  assert.match(template, /controller\.mount\(containerRef\.current\)/);
+});
+
+test('F2/F3: deep-link helpers and navigation generations are wired', async () => {
+  const frame = await read('src/frame.mjs');
+  assert.match(frame, /buildIgnisSource/);
+  assert.match(frame, /vaultFromUrl/);
+  const panel = await read('src/panel.mjs');
+  for (const marker of ['navGeneration', 'generation', 'handleLoad', 'handleError', 'handleTimeout', 'mount(container)']) {
+    assert.ok(panel.includes(marker), 'panel controller is missing ' + marker);
+  }
+  const client = await read('dist/client.js');
+  assert.match(client, /data-ignis-generation/);
 });
 
 test('R3: the shipped client names the independent candidate vault, never notes', async () => {

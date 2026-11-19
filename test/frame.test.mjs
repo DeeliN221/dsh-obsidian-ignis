@@ -11,22 +11,28 @@ import {
   withReloadToken
 } from '../src/frame.mjs';
 
-test('R3: explicit vault precedence and independent default', () => {
-  assert.equal(resolveVault({ queryVault: 'second', runtimeVault: 'third', localVault: 'fourth' }), 'second');
-  assert.equal(resolveVault({ runtimeVault: 'third', localVault: 'fourth' }), 'third');
-  assert.equal(resolveVault({ localVault: 'fourth' }), 'fourth');
+const DEEP_LINK = 'https://ob.xbugs.site/?vault=explicit-vault&file=Projects%2FProbe.md&x=1#anchor';
+
+test('F2: vault precedence is query > selected URL vault > runtime > storage > default', () => {
+  assert.equal(resolveVault({ queryVault: 'q', urlVault: 'u', runtimeVault: 'r', localVault: 'l' }), 'q');
+  assert.equal(resolveVault({ urlVault: 'u', runtimeVault: 'r', localVault: 'l' }), 'u');
+  assert.equal(resolveVault({ runtimeVault: 'r', localVault: 'l' }), 'r');
+  assert.equal(resolveVault({ localVault: 'l' }), 'l');
   assert.equal(resolveVault({}), DEFAULT_VAULT);
   assert.equal(DEFAULT_VAULT, 'zz-tasknotes-p1-20261119');
   assert.notEqual(resolveVault({}), 'notes');
 });
 
-test('R3: initialConfig honours query, runtime, storage, then defaults', () => {
-  const query = initialConfig({
-    search: '?ignisVault=second&ignisUrl=' + encodeURIComponent('https://ignis.example/'),
-    runtime: { vault: 'third', url: 'https://runtime.example/' },
-    stored: { vault: 'fourth', url: 'https://stored.example/' }
+test('F2: initialConfig keeps the selected URL vault and honours explicit ignisVault', () => {
+  const deep = initialConfig({ search: '?ignisUrl=' + encodeURIComponent(DEEP_LINK) });
+  assert.equal(deep.url, DEEP_LINK);
+  assert.equal(deep.vault, 'explicit-vault');
+
+  const overridden = initialConfig({
+    search: '?ignisVault=second&ignisUrl=' + encodeURIComponent(DEEP_LINK)
   });
-  assert.deepEqual(query, { url: 'https://ignis.example/', vault: 'second' });
+  assert.equal(overridden.url, DEEP_LINK);
+  assert.equal(overridden.vault, 'second');
 
   assert.equal(initialConfig({ runtime: { vault: 'third' }, stored: { vault: 'fourth' } }).vault, 'third');
   assert.equal(initialConfig({ stored: { vault: 'fourth' } }).vault, 'fourth');
@@ -34,22 +40,35 @@ test('R3: initialConfig honours query, runtime, storage, then defaults', () => {
   assert.equal(fallback.url, DEFAULT_PUBLIC_URL);
   assert.equal(fallback.vault, DEFAULT_VAULT);
   assert.notEqual(fallback.vault, 'notes');
+
+  const urlBeatsRuntime = initialConfig({
+    search: '?ignisUrl=' + encodeURIComponent(DEEP_LINK),
+    runtime: { vault: 'runtime' },
+    stored: { vault: 'stored' }
+  });
+  assert.equal(urlBeatsRuntime.vault, 'explicit-vault');
 });
 
-test('R4: frameSource embeds only the existing HTTPS entry and keeps the vault', () => {
-  const source = frameSource({ publicUrl: 'https://ob.xbugs.site/', vault: DEFAULT_VAULT });
+test('F2: frameSource preserves file, other query parameters, and the hash', () => {
+  const source = frameSource({ publicUrl: DEEP_LINK, vault: 'explicit-vault' });
   const url = new URL(source);
   assert.equal(url.origin, 'https://ob.xbugs.site');
-  assert.equal(url.pathname, '/');
-  assert.equal(url.searchParams.get('vault'), DEFAULT_VAULT);
+  assert.equal(url.searchParams.get('vault'), 'explicit-vault');
+  assert.equal(url.searchParams.get('file'), 'Projects/Probe.md');
+  assert.equal(url.searchParams.get('x'), '1');
+  assert.equal(url.hash, '#anchor');
 
-  assert.equal(new URL(frameSource({})).searchParams.get('vault'), DEFAULT_VAULT);
+  const overridden = new URL(frameSource({ publicUrl: DEEP_LINK, vault: 'second' }));
+  assert.equal(overridden.searchParams.get('vault'), 'second');
+  assert.equal(overridden.searchParams.get('file'), 'Projects/Probe.md');
+
+  const fromUrl = new URL(frameSource({ publicUrl: DEEP_LINK }));
+  assert.equal(fromUrl.searchParams.get('vault'), 'explicit-vault');
+  assert.equal(fromUrl.searchParams.get('file'), 'Projects/Probe.md');
+
+  const fallback = new URL(frameSource({}));
+  assert.equal(fallback.searchParams.get('vault'), DEFAULT_VAULT);
   assert.throws(() => frameSource({ publicUrl: 'http://ob.xbugs.site/' }), /https/);
-
-  const preserved = new URL(frameSource({ publicUrl: 'https://ob.xbugs.site/?a=1#h', vault: 'v' }));
-  assert.equal(preserved.searchParams.get('a'), '1');
-  assert.equal(preserved.searchParams.get('vault'), 'v');
-  assert.equal(preserved.hash, '#h');
 });
 
 test('R2: reload token is additive and does not replace the canonical source', () => {

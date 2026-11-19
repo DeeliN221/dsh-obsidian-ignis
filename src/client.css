@@ -203,13 +203,20 @@
   color: #ffe6a3;
 }
 
+.ignis-frame-container--hidden {
+  visibility: hidden;
+}
+
 .ignis-error {
-  flex: 1 1 auto;
+  position: absolute;
+  inset: 0;
+  z-index: 1;
   display: flex;
   flex-direction: column;
   justify-content: center;
   gap: 8px;
   padding: 20px;
+  background: #1e1e1e;
 }
 
 .ignis-error h2 {

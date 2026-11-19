@@ -6,7 +6,7 @@
  * real Ignis service. scripts/build.mjs inlines this file into the client
  * bundle after src/url.mjs, so the client template can call them directly.
  */
-import { buildIgnisUrl, firstValue, parseIgnisUrl, stringValue } from './url.mjs';
+import { buildIgnisSource, firstValue, parseIgnisUrl, stringValue, vaultFromUrl } from './url.mjs';
 
 /** The existing public Ignis entry protected by Authelia. */
 export const DEFAULT_PUBLIC_URL = 'https://ob.xbugs.site/';
@@ -16,12 +16,12 @@ export const DEFAULT_VAULT = 'zz-tasknotes-p1-20261119';
 
 /**
  * Resolve the vault in explicit precedence order.
- * URL query > runtime config > saved browser config > candidate default.
- * @param {{ queryVault?: unknown, runtimeVault?: unknown, localVault?: unknown }} [sources]
+ * DSH ignisVault > selected ignisUrl vault > runtime config > saved config > default.
+ * @param {{ queryVault?: unknown, urlVault?: unknown, runtimeVault?: unknown, localVault?: unknown }} [sources]
  * @returns {string}
  */
-export function resolveVault({ queryVault, runtimeVault, localVault } = {}) {
-  return firstValue(queryVault, runtimeVault, localVault) || DEFAULT_VAULT;
+export function resolveVault({ queryVault, urlVault, runtimeVault, localVault } = {}) {
+  return firstValue(queryVault, urlVault, runtimeVault, localVault) || DEFAULT_VAULT;
 }
 
 /**
@@ -31,10 +31,12 @@ export function resolveVault({ queryVault, runtimeVault, localVault } = {}) {
  */
 export function initialConfig({ search = '', runtime = {}, stored = {} } = {}) {
   const params = typeof search === 'string' ? new URLSearchParams(search) : (search || new URLSearchParams());
+  const url = firstValue(params.get('ignisUrl'), runtime && runtime.url, stored && stored.url, DEFAULT_PUBLIC_URL);
   return {
-    url: firstValue(params.get('ignisUrl'), runtime && runtime.url, stored && stored.url, DEFAULT_PUBLIC_URL),
+    url,
     vault: resolveVault({
       queryVault: params.get('ignisVault'),
+      urlVault: vaultFromUrl(url),
       runtimeVault: runtime && runtime.vault,
       localVault: stored && stored.vault
     })
@@ -50,7 +52,9 @@ export function initialConfig({ search = '', runtime = {}, stored = {} } = {}) {
 export function frameSource({ publicUrl, vault } = {}) {
   const url = parseIgnisUrl(firstValue(publicUrl, DEFAULT_PUBLIC_URL));
   if (url.protocol !== 'https:') throw new Error('直连 Ignis 必须使用 https:// 地址。');
-  return buildIgnisUrl(url.toString(), { vault: stringValue(vault) || DEFAULT_VAULT });
+  const urlVault = vaultFromUrl(url.toString());
+  const effectiveVault = stringValue(vault) || urlVault || DEFAULT_VAULT;
+  return buildIgnisSource(url.toString(), { vault: effectiveVault });
 }
 
 /**

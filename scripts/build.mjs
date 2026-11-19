@@ -6,29 +6,32 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const templatePath = resolve(root, 'src/client.template.js');
 const urlPath = resolve(root, 'src/url.mjs');
 const framePath = resolve(root, 'src/frame.mjs');
+const panelPath = resolve(root, 'src/panel.mjs');
 const stylePath = resolve(root, 'src/client.css');
 const outputPath = resolve(root, 'dist/client.js');
 
-const [template, urlSource, frameSource, style] = await Promise.all([
+const [template, urlSource, frameSource, panelSource, style] = await Promise.all([
   readFile(templatePath, 'utf8'),
   readFile(urlPath, 'utf8'),
   readFile(framePath, 'utf8'),
+  readFile(panelPath, 'utf8'),
   readFile(stylePath, 'utf8')
 ]);
 
 /** Turn an ES module into an in-scope helper block for the lazy CJS factory. */
 function inlineModule(source) {
   return source
-    .replace(/^\s*import[^\n]*\n/gm, '')
+    .replace(/^\s*import\s+[\s\S]*?from\s+['"][^'"]+['"];?[ \t]*$/gm, '')
     .replace(/^\s*export\s+/gm, '');
 }
 
 const output = template
   .replace('/*__URL_HELPERS__*/', inlineModule(urlSource))
   .replace('/*__FRAME_HELPERS__*/', inlineModule(frameSource))
+  .replace('/*__PANEL_HELPERS__*/', inlineModule(panelSource))
   .replace("'__IGNIS_CSS_PLACEHOLDER__'", JSON.stringify(style));
 
-for (const marker of ['/*__URL_HELPERS__*/', '/*__FRAME_HELPERS__*/', '__IGNIS_CSS_PLACEHOLDER__']) {
+for (const marker of ['/*__URL_HELPERS__*/', '/*__FRAME_HELPERS__*/', '/*__PANEL_HELPERS__*/', '__IGNIS_CSS_PLACEHOLDER__']) {
   if (output.includes(marker)) throw new Error('build placeholder not replaced: ' + marker);
 }
 
