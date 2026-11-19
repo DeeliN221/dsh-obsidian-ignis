@@ -1,0 +1,45 @@
+{
+  "name": "obsidian-ignis-dsh",
+  "version": "0.1.0",
+  "private": true,
+  "description": "DSH Web Client prototype for opening an Ignis vault or current file.",
+  "type": "module",
+  "exports": {
+    "./client": "./dist/client.js"
+  },
+  "files": [
+    "dist/client.js",
+    "src/client.template.js",
+    "src/client.css",
+    "src/url.mjs",
+    "scripts",
+    "README.md",
+    "package.json"
+  ],
+  "engines": {
+    "node": ">=22",
+    "dsh": ">=0.2.2-rc.1 <0.3"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": ">=4.0.1 <5",
+    "react": "^18.2.0"
+  },
+  "dsh": {
+    "manifestVersion": 1,
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-layout",
+        "@deepseek-ai/dsh-client-ui-renderer",
+        "@deepseek-ai/dsh-client-ui-sidebar",
+        "@deepseek-ai/dsh-client-ui-slots"
+      ]
+    }
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "typecheck": "node scripts/typecheck.mjs",
+    "lint": "node scripts/lint.mjs",
+    "check": "pnpm run lint && pnpm run typecheck && pnpm run build"
+  }
+}
