@@ -7,7 +7,7 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (path) => readFile(resolve(root, path), 'utf8');
 const manifest = JSON.parse(await read('package.json'));
 
-if (manifest.version !== '0.2.3') throw new Error('candidate version must be 0.2.3');
+if (manifest.version !== '0.2.4') throw new Error('candidate version must be 0.2.4');
 if (manifest.dsh?.manifestVersion !== 1) throw new Error('manifestVersion must be 1');
 if (manifest.dsh?.client?.platform !== 'web') throw new Error('dsh.client.platform must be web');
 if (manifest.exports?.['./client'] !== './dist/client.js') throw new Error('exports ./client must point at dist/client.js');

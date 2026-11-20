@@ -1,4 +1,10 @@
-# dsh-obsidian-ignis（候选 0.2.3）
+# dsh-obsidian-ignis（候选 0.2.4）
+
+0.2.4 继续修复左侧按钮：`sidebar.footer.action` 是 list 槽位，注册必须带
+稳定 `id`。0.2.3 修复依赖后，真实浏览器已能从原生右栏“开始”页打开面板；
+footer 注册缺 id 导致左侧按钮仍未出现。新增实际 SlotCore 契约验收，不能用
+只执行回调的 mock 代替。独立复核与浏览器证据由主管记录。
+
 
 2026-11-20：修复现用 DSH 已登录但没有 Obsidian 入口。0.2.2 的
 `dsh.client.inject` 错把服务名 slots 当成独立包 `dsh-client-ui-slots`；

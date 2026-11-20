@@ -233,6 +233,7 @@ window.__ModuleLoader__.load({
       }, ObsidianPanel));
       ctx.slots.inject('sidebar.footer.action', () => ctx.slots.register({
         name: 'sidebar.footer.action',
+        id: TAB_ID,
         inject: () => ({ open: () => openObsidian(ctx) })
       }, FooterAction));
     }
