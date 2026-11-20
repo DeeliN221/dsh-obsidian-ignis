@@ -7,12 +7,16 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (path) => readFile(resolve(root, path), 'utf8');
 const manifest = JSON.parse(await read('package.json'));
 
-if (manifest.version !== '0.2.2') throw new Error('candidate version must be 0.2.2');
+if (manifest.version !== '0.2.3') throw new Error('candidate version must be 0.2.3');
 if (manifest.dsh?.manifestVersion !== 1) throw new Error('manifestVersion must be 1');
 if (manifest.dsh?.client?.platform !== 'web') throw new Error('dsh.client.platform must be web');
 if (manifest.exports?.['./client'] !== './dist/client.js') throw new Error('exports ./client must point at dist/client.js');
 if (manifest.dsh?.bundle?.patch !== './cordis.patch.yml') throw new Error('bundle patch is missing');
-if (!manifest.dsh?.client?.inject?.includes('@deepseek-ai/dsh-client-ui-slots')) throw new Error('slots injection is missing');
+// The slots service belongs to renderer; there is no dsh-client-ui-slots package.
+for (const provider of ['@deepseek-ai/dsh-client-ui-renderer', '@deepseek-ai/dsh-client-ui-sidebar-right']) {
+  if (!manifest.dsh?.client?.inject?.includes(provider)) throw new Error('client provider is missing: ' + provider);
+}
+if (manifest.dsh?.client?.inject?.includes('@deepseek-ai/dsh-client-ui-slots')) throw new Error('nonexistent slots package blocks activation');
 for (const required of ['lib/index.mjs', 'dist/client.js', 'src', 'cordis.patch.yml', 'README.md', 'package.json']) {
   if (!manifest.files?.includes(required)) throw new Error('files is missing ' + required);
 }

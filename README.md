@@ -1,4 +1,14 @@
-# dsh-obsidian-ignis（候选 0.2.2）
+# dsh-obsidian-ignis（候选 0.2.3）
+
+2026-11-20：修复现用 DSH 已登录但没有 Obsidian 入口。0.2.2 的
+`dsh.client.inject` 错把服务名 slots 当成独立包 `dsh-client-ui-slots`；
+现用启动图没有该模块。slots 实际由 `dsh-client-ui-renderer` 提供。
+依赖现在声明实际存在的 renderer 与 sidebar-right，浏览器插件仍注入 slots 服务。
+修复前已通过既有 Camofox、ZZL 私有监听和正常 DSH 启动令牌在真实网页复现；
+未复制 Cookie、未新建服务。G1 编辑与刷新仍单独验收。
+
+安装前必须对照目标 Host 实际 `__DSH_BOOT__.entries` 核实全部 inject id；
+构建/字符串检查不会证明依赖可用。修复使用隔离分支，原 owner 工作树未改。
 
 DSH Web 右侧工作区里的 Obsidian/Ignis 面板。直接嵌入既有的
 `https://ob.xbugs.site/` 入口，复用浏览器当前的 Ignis/Authelia 会话；
