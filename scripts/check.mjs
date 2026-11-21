@@ -7,7 +7,7 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (path) => readFile(resolve(root, path), 'utf8');
 const manifest = JSON.parse(await read('package.json'));
 
-if (manifest.version !== '0.2.4') throw new Error('candidate version must be 0.2.4');
+if (manifest.version !== '0.2.5') throw new Error('release version must be 0.2.5');
 if (manifest.dsh?.manifestVersion !== 1) throw new Error('manifestVersion must be 1');
 if (manifest.dsh?.client?.platform !== 'web') throw new Error('dsh.client.platform must be web');
 if (manifest.exports?.['./client'] !== './dist/client.js') throw new Error('exports ./client must point at dist/client.js');
@@ -33,14 +33,20 @@ const host = await read('lib/index.mjs');
 if (/node:http|node:net|createProxy|webServer|connection/.test(host)) throw new Error('host half must stay empty');
 if (!/export\s+const\s+name/.test(host)) throw new Error('host half must export name');
 
-const experimental = await read('experimental/proxy-unsupported.mjs');
-if (!/NOT DELIVERED/i.test(experimental)) throw new Error('experimental proxy must be marked NOT DELIVERED');
+// Archived experimental source is checked when present, but is not part of the npm package.
+try {
+  const experimental = await read('experimental/proxy-unsupported.mjs');
+  if (!/NOT DELIVERED/i.test(experimental)) throw new Error('experimental proxy must be marked NOT DELIVERED');
+  execFileSync(process.execPath, ['--check', resolve(root, 'experimental/proxy-unsupported.mjs')], { stdio: 'inherit' });
+} catch (error) {
+  if (error.code !== 'ENOENT') throw error;
+}
 for (const file of ['lib/index.mjs', 'src/client.template.js', 'src/frame.mjs', 'src/panel.mjs', 'src/url.mjs', 'scripts/build.mjs']) {
   const text = await read(file);
   if (/proxy-unsupported|createProxy/.test(text)) throw new Error(file + ' must not import the unsupported proxy');
 }
 
-for (const file of ['lib/index.mjs', 'src/panel.mjs', 'dist/client.js', 'experimental/proxy-unsupported.mjs']) {
+for (const file of ['lib/index.mjs', 'src/panel.mjs', 'dist/client.js']) {
   execFileSync(process.execPath, ['--check', resolve(root, file)], { stdio: 'inherit' });
 }
 
@@ -49,12 +55,12 @@ const required = [
   'sidebar.right.pane.tab',
   'sidebarRightTabs',
   'keepMounted: true',
-  'sidebar.footer.action',
   'createPanelController',
   'ignis-frame-container',
   'data-ignis-generation',
   'zz-tasknotes-p1-20261119',
-  'https://ob.xbugs.site/',
+  'https://dsh.nas.xbugs.site/_ignis/',
+  "DEFAULT_VAULT = 'notes'",
   '重新载入',
   '新标签打开'
 ];
@@ -64,6 +70,7 @@ for (const marker of required) {
 const forbidden = [
   "name: 'main'",
   'sidebar.panellist',
+  'sidebar.footer.action',
   'createProxy',
   'node:http',
   'node:net',
@@ -90,4 +97,4 @@ const url = await read('src/url.mjs');
 if (!url.includes('buildIgnisSource') || !url.includes('vaultFromUrl')) throw new Error('url helpers must preserve deep-link URL data');
 
 await access(resolve(root, 'dist/client.js'));
-console.log('check: manifest, direct-only patch, empty host, rightbar tab, controller, and client bundle OK');
+console.log('check: manifest, client-only patch, empty host, rightbar tab, controller, and client bundle OK');

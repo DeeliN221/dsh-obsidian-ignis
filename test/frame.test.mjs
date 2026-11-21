@@ -19,8 +19,9 @@ test('F2: vault precedence is query > selected URL vault > runtime > storage > d
   assert.equal(resolveVault({ runtimeVault: 'r', localVault: 'l' }), 'r');
   assert.equal(resolveVault({ localVault: 'l' }), 'l');
   assert.equal(resolveVault({}), DEFAULT_VAULT);
-  assert.equal(DEFAULT_VAULT, 'zz-tasknotes-p1-20261119');
-  assert.notEqual(resolveVault({}), 'notes');
+  assert.equal(DEFAULT_VAULT, 'notes');
+  assert.equal(DEFAULT_PUBLIC_URL, 'https://dsh.nas.xbugs.site/_ignis/');
+  assert.equal(resolveVault({}), 'notes');
 });
 
 test('F2: initialConfig keeps the selected URL vault and honours explicit ignisVault', () => {
@@ -39,7 +40,7 @@ test('F2: initialConfig keeps the selected URL vault and honours explicit ignisV
   const fallback = initialConfig({});
   assert.equal(fallback.url, DEFAULT_PUBLIC_URL);
   assert.equal(fallback.vault, DEFAULT_VAULT);
-  assert.notEqual(fallback.vault, 'notes');
+  assert.equal(fallback.vault, 'notes');
 
   const urlBeatsRuntime = initialConfig({
     search: '?ignisUrl=' + encodeURIComponent(DEEP_LINK),

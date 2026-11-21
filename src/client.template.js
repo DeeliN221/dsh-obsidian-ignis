@@ -67,9 +67,9 @@ window.__ModuleLoader__.load({
     }
 
     function statusText(status) {
-      if (status === 'loaded') return '浏览器已报告 iframe 载入；这不代表 Ignis 登录或编辑成功。';
-      if (status === 'timeout') return '等待超时：可能未登录、被 CSP 阻止或网络不可达。';
-      if (status === 'error') return 'iframe 报告载入错误；请在新标签页核对。';
+      if (status === 'loaded') return '如内容未显示，请点击重新载入。';
+      if (status === 'timeout') return '加载较慢，请重新载入或在新标签页打开。';
+      if (status === 'error') return '暂时无法载入，请重新载入或在新标签页打开。';
       if (status === 'invalid') return 'Ignis 地址不可用。';
       return '正在载入 Ignis…';
     }
@@ -201,7 +201,7 @@ window.__ModuleLoader__.load({
         !error ? h('p', { className: 'ignis-status', role: 'status', title: label }, label) : null,
         !error && (status === 'timeout' || status === 'error')
           ? h('div', { className: 'ignis-hint', role: 'status' },
-              h('span', null, '请在新标签页完成 Ignis/Authelia 登录后回到此面板；iframe 载入事件不代表登录成功。'),
+              h('span', null, '使用当前 DSH 登录。若仍无法显示，可在新标签页打开以检查连接。'),
               source.href ? h('a', { href: source.href, target: '_blank', rel: 'noopener noreferrer' }, '在新标签页打开') : null)
           : null));
     }
@@ -222,7 +222,7 @@ window.__ModuleLoader__.load({
             id: TAB_ID,
             order: 20,
             title: () => TAB_TITLE,
-            description: () => '在右侧工作区打开 Obsidian（Ignis），复用现有 https://ob.xbugs.site/ 登录。',
+            description: () => '在右侧打开 Obsidian，使用当前 DSH 登录。',
             icon: IgnisIcon
           }]
         }));
@@ -231,11 +231,6 @@ window.__ModuleLoader__.load({
         name: 'sidebar.right.pane.tab',
         key: TAB_ID
       }, ObsidianPanel));
-      ctx.slots.inject('sidebar.footer.action', () => ctx.slots.register({
-        name: 'sidebar.footer.action',
-        id: TAB_ID,
-        inject: () => ({ open: () => openObsidian(ctx) })
-      }, FooterAction));
     }
 
     module.exports = {

@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
 const slotsModule = process.env.DSH_SLOTS_MODULE;
-test('built client registers footer and panel against the actual target SlotCore', { skip: !slotsModule }, async () => {
+test('built client registers only the right panel against the actual target SlotCore', { skip: !slotsModule }, async () => {
   const { SlotCore } = await import(pathToFileURL(slotsModule));
   const source = readFileSync(new URL('../dist/client.js', import.meta.url), 'utf8');
   function register(sourceText) {
@@ -27,11 +27,10 @@ test('built client registers footer and panel against the actual target SlotCore
     return core;
   }
   const core = register(source);
-  assert.equal(core.entries('sidebar.footer.action').length, 1);
-  assert.equal(core.entries('sidebar.footer.action')[0].options.id, 'dsh-obsidian-ignis');
+  assert.equal(core.entries('sidebar.footer.action').length, 0);
   assert.equal(core.entries('sidebar.right.pane.tab')[0].options.key, 'dsh-obsidian-ignis');
-  // A mutation recreates the deployed failure through the same actual SDK.
-  const broken = source.replace("name: 'sidebar.footer.action',\n        id: TAB_ID,", "name: 'sidebar.footer.action',");
+  // The real SDK must still reject invalid right-panel registration.
+  const broken = source.replace("key: TAB_ID", "key: undefined");
   assert.notEqual(broken, source);
-  assert.throws(() => register(broken), /list slot "sidebar.footer.action" requires options.id/);
+  assert.throws(() => register(broken), /key/);
 });

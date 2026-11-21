@@ -1,11 +1,11 @@
 {
   "name": "dsh-obsidian-ignis",
-  "version": "0.2.4",
+  "version": "0.2.5",
   "private": false,
   "license": "MIT",
   "author": "zzl",
   "type": "module",
-  "description": "DSH Web bundle: Obsidian/Ignis in the right sidebar through the existing https://ob.xbugs.site/ entry (direct embed, no proxy).",
+  "description": "DSH right-sidebar Obsidian/Ignis panel with an externally managed authenticated same-origin gateway and explicit HTTPS overrides.",
   "main": "./lib/index.mjs",
   "exports": {
     ".": "./lib/index.mjs",

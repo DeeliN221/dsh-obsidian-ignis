@@ -1,0 +1,34 @@
+{
+  "version": "0.2.5",
+  "productionVersion": "0.2.4 plus hotfix",
+  "notDeployed": true,
+  "tests": {
+    "total": 32,
+    "passed": 30,
+    "skipped": 2,
+    "skipReason": "DSH_TARGET_BOOT and DSH_SLOTS_MODULE not supplied"
+  },
+  "checks": [
+    "npm test",
+    "npm run check",
+    "npm pack",
+    "packaged scripts/check.mjs without experimental source"
+  ],
+  "productionHashes": {
+    "src/frame.mjs": {
+      "sourceSha256": "26d34d1a9d17e67b45f28cb56b3fb6edff136856123503c01bd746b9bf933f73",
+      "productionSha256": "26d34d1a9d17e67b45f28cb56b3fb6edff136856123503c01bd746b9bf933f73",
+      "identical": true
+    },
+    "src/client.template.js": {
+      "sourceSha256": "e8cf328571324d289d9bec1ad46a60c6d9226e6517e98e17f1d0e1029a1c8139",
+      "productionSha256": "e8cf328571324d289d9bec1ad46a60c6d9226e6517e98e17f1d0e1029a1c8139",
+      "identical": true
+    },
+    "dist/client.js": {
+      "sourceSha256": "c4bd2162ef0e13bb3414b98b37196c37a5d2504834ec9ac09af5b344cbfdb9a1",
+      "productionSha256": "c4bd2162ef0e13bb3414b98b37196c37a5d2504834ec9ac09af5b344cbfdb9a1",
+      "identical": true
+    }
+  }
+}

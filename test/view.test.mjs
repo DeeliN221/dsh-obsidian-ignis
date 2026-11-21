@@ -284,7 +284,7 @@ test('A/F1: the actual template save persists config; a new panel restores URL/v
   const first = createViewHarness(storage);
   const initialUrl = frameUrl(first);
   assert.ok(initialUrl);
-  assert.equal(initialUrl.searchParams.get('vault'), 'zz-tasknotes-p1-20261119');
+  assert.equal(initialUrl.searchParams.get('vault'), 'notes');
   const initialSrc = first.container.children[0].src;
 
   openSettings(first);
@@ -327,13 +327,13 @@ test('A: the actual template reset clears storage; a new panel returns to defaul
   assert.equal(stored.url, '');
   assert.equal(stored.vault, '');
   const resetUrl = frameUrl(first);
-  assert.equal(resetUrl.origin, 'https://ob.xbugs.site');
-  assert.equal(resetUrl.searchParams.get('vault'), 'zz-tasknotes-p1-20261119');
+  assert.equal(resetUrl.origin, 'https://dsh.nas.xbugs.site');
+  assert.equal(resetUrl.searchParams.get('vault'), 'notes');
 
   const second = createViewHarness(storage);
   const secondUrl = frameUrl(second);
-  assert.equal(secondUrl.origin, 'https://ob.xbugs.site');
-  assert.equal(secondUrl.searchParams.get('vault'), 'zz-tasknotes-p1-20261119');
+  assert.equal(secondUrl.origin, 'https://dsh.nas.xbugs.site');
+  assert.equal(secondUrl.searchParams.get('vault'), 'notes');
 });
 
 test('A: the actual template still navigates when storage setItem throws', () => {
@@ -363,5 +363,5 @@ test('B: the actual template only reports loaded after the iframe load event', (
   const iframe = harness.container.children[0];
   iframe.listeners.load[0]();
   harness.react.flush();
-  assert.match(statusText(harness), /不代表 Ignis 登录/);
+  assert.match(statusText(harness), /如内容未显示，请点击重新载入/);
 });

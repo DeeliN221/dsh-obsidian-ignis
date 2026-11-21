@@ -13,15 +13,15 @@ test('R0: the panel registers in the real right sidebar, not the main workspace'
     assert.match(source, /sidebar\.right\.pane\.tab/);
     assert.match(source, /sidebarRightTabs/);
     assert.match(source, /keepMounted:\s*true/);
-    assert.match(source, /sidebar\.footer\.action/);
+    assert.doesNotMatch(source, /sidebar\.footer\.action/);
     assert.doesNotMatch(source, /name:\s*'main'/);
     assert.doesNotMatch(source, /sidebar\.panellist/);
   }
 });
 
-test('R4/R5: delivery is direct-only with no proxy, host route, or auth material', async () => {
+test('R4/R5: delivery is client-only with no bundled proxy, host route, or auth material', async () => {
   const manifest = JSON.parse(await read('package.json'));
-  assert.equal(manifest.version, '0.2.4');
+  assert.equal(manifest.version, '0.2.5');
   assert.ok(manifest.files.includes('lib/index.mjs'));
   assert.ok(!manifest.files.some((entry) => /proxy|experimental/.test(entry)));
 
@@ -62,9 +62,9 @@ test('F2/F3: deep-link helpers and navigation generations are wired', async () =
   assert.match(client, /data-ignis-generation/);
 });
 
-test('R3: the shipped client names the independent candidate vault, never notes', async () => {
+test('R3: the shipped client uses the deployed same-origin entry and notes default', async () => {
   const client = await read('dist/client.js');
   assert.ok(client.includes('zz-tasknotes-p1-20261119'));
-  assert.ok(client.includes('https://ob.xbugs.site/'));
-  assert.ok(!client.includes("DEFAULT_VAULT = 'notes'"));
+  assert.ok(client.includes('https://dsh.nas.xbugs.site/_ignis/'));
+  assert.ok(client.includes("DEFAULT_VAULT = 'notes'"));
 });

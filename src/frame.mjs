@@ -8,11 +8,11 @@
  */
 import { buildIgnisSource, firstValue, parseIgnisUrl, stringValue, vaultFromUrl } from './url.mjs';
 
-/** The existing public Ignis entry protected by Authelia. */
-export const DEFAULT_PUBLIC_URL = 'https://ob.xbugs.site/';
+/** Same-origin gateway: reuse DSH authentication for HTTP and WebSocket. */
+export const DEFAULT_PUBLIC_URL = 'https://dsh.nas.xbugs.site/_ignis/';
 
-/** Candidate-only independent vault: never fall back to the real "notes" vault. */
-export const DEFAULT_VAULT = 'zz-tasknotes-p1-20261119';
+/** The registered personal vault requested for the live integration. */
+export const DEFAULT_VAULT = 'notes';
 
 /**
  * Resolve the vault in explicit precedence order.
@@ -31,14 +31,18 @@ export function resolveVault({ queryVault, urlVault, runtimeVault, localVault } 
  */
 export function initialConfig({ search = '', runtime = {}, stored = {} } = {}) {
   const params = typeof search === 'string' ? new URLSearchParams(search) : (search || new URLSearchParams());
-  const url = firstValue(params.get('ignisUrl'), runtime && runtime.url, stored && stored.url, DEFAULT_PUBLIC_URL);
+  // Migrate only the exact old shipped defaults; explicit/custom choices win.
+  const legacy = stored && stored.url === 'https://ob.xbugs.site/';
+  const savedUrl = legacy ? DEFAULT_PUBLIC_URL : stored && stored.url;
+  const savedVault = legacy && stored.vault === 'zz-tasknotes-p1-20261119' ? DEFAULT_VAULT : stored && stored.vault;
+  const url = firstValue(params.get('ignisUrl'), runtime && runtime.url, savedUrl, DEFAULT_PUBLIC_URL);
   return {
     url,
     vault: resolveVault({
       queryVault: params.get('ignisVault'),
       urlVault: vaultFromUrl(url),
       runtimeVault: runtime && runtime.vault,
-      localVault: stored && stored.vault
+      localVault: savedVault
     })
   };
 }
