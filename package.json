@@ -1,18 +1,24 @@
 {
-  "name": "obsidian-ignis-dsh",
-  "version": "0.1.0",
-  "private": true,
-  "description": "DSH Web Client prototype for opening an Ignis vault or current file.",
+  "name": "dsh-obsidian-ignis",
+  "version": "0.2.5",
+  "private": false,
+  "license": "MIT",
+  "author": "zzl",
   "type": "module",
+  "description": "DSH right-sidebar Obsidian/Ignis panel with an externally managed authenticated same-origin gateway and explicit HTTPS overrides.",
+  "main": "./lib/index.mjs",
   "exports": {
-    "./client": "./dist/client.js"
+    ".": "./lib/index.mjs",
+    "./client": "./dist/client.js",
+    "./package.json": "./package.json"
   },
   "files": [
+    "lib/index.mjs",
     "dist/client.js",
-    "src/client.template.js",
-    "src/client.css",
-    "src/url.mjs",
+    "src",
     "scripts",
+    "cordis.patch.yml",
+    "icon.svg",
     "README.md",
     "package.json"
   ],
@@ -26,20 +32,22 @@
   },
   "dsh": {
     "manifestVersion": 1,
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
     "client": {
       "platform": "web",
       "inject": [
         "@deepseek-ai/dsh-client-ui-layout",
         "@deepseek-ai/dsh-client-ui-renderer",
         "@deepseek-ai/dsh-client-ui-sidebar",
-        "@deepseek-ai/dsh-client-ui-slots"
+        "@deepseek-ai/dsh-client-ui-sidebar-right"
       ]
     }
   },
   "scripts": {
     "build": "node scripts/build.mjs",
-    "typecheck": "node scripts/typecheck.mjs",
-    "lint": "node scripts/lint.mjs",
-    "check": "pnpm run lint && pnpm run typecheck && pnpm run build"
+    "check": "node scripts/check.mjs",
+    "test": "node scripts/build.mjs && node --test test/*.test.mjs"
   }
 }
