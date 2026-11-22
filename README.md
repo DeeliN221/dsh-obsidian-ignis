@@ -1,6 +1,6 @@
-# dsh-obsidian-ignis 0.2.5
+# dsh-obsidian-ignis 0.2.6
 
-源码归档仓库：[HZWzzl/dsh-plugin-deployments](https://github.com/HZWzzl/dsh-plugin-deployments)（私有，归档到 `sources/` 下）。本插件尚无独立远端；此地址是部署源码归档，不是独立发布仓库。上传由主管完成，本地提交不代表已推送。
+仓库：[DeeliN221/dsh-obsidian-ignis](https://github.com/DeeliN221/dsh-obsidian-ignis)。安装：`dsh plugin --profile web add ./dsh-obsidian-ignis-0.2.6.tgz`（Release 产物）。
 
 DSH Web 右侧栏的 Obsidian/Ignis 面板。此版本将当前实例的客户端热补丁纳入源码版本：移除左侧底部重复入口，默认通过 `https://dsh.nas.xbugs.site/_ignis/` 打开 `notes`，使用该站点现有登录。
 

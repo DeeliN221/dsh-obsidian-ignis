@@ -1,6 +1,6 @@
 {
   "name": "dsh-obsidian-ignis",
-  "version": "0.2.5",
+  "version": "0.2.6",
   "private": false,
   "license": "MIT",
   "author": "zzl",
@@ -49,5 +49,21 @@
     "build": "node scripts/build.mjs",
     "check": "node scripts/check.mjs",
     "test": "node scripts/build.mjs && node --test test/*.test.mjs"
-  }
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/DeeliN221/dsh-obsidian-ignis.git"
+  },
+  "homepage": "https://github.com/DeeliN221/dsh-obsidian-ignis#readme",
+  "bugs": {
+    "url": "https://github.com/DeeliN221/dsh-obsidian-ignis/issues"
+  },
+  "keywords": [
+    "deepseek-harness",
+    "dsh-plugin",
+    "dsh",
+    "obsidian",
+    "ignis",
+    "sidebar-panel"
+  ]
 }

@@ -21,7 +21,7 @@ test('R0: the panel registers in the real right sidebar, not the main workspace'
 
 test('R4/R5: delivery is client-only with no bundled proxy, host route, or auth material', async () => {
   const manifest = JSON.parse(await read('package.json'));
-  assert.equal(manifest.version, '0.2.5');
+  assert.equal(manifest.version, '0.2.6');
   assert.ok(manifest.files.includes('lib/index.mjs'));
   assert.ok(!manifest.files.some((entry) => /proxy|experimental/.test(entry)));
 
