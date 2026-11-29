@@ -1,10 +1,10 @@
-# dsh-obsidian-ignis 0.2.6
+# dsh-obsidian-ignis 0.2.7
 
-仓库：[DeeliN221/dsh-obsidian-ignis](https://github.com/DeeliN221/dsh-obsidian-ignis)。安装：`dsh plugin --profile web add ./dsh-obsidian-ignis-0.2.6.tgz`（Release 产物）。
+仓库：[DeeliN221/dsh-obsidian-ignis](https://github.com/DeeliN221/dsh-obsidian-ignis)。安装：`dsh plugin --profile web add ./dsh-obsidian-ignis-0.2.7.tgz`（Release 产物），或从 GitHub Packages 装私有 scope 包 `@deelin221/dsh-obsidian-ignis@0.2.7`。
 
 DSH Web 右侧栏的 Obsidian/Ignis 面板。此版本将当前实例的客户端热补丁纳入源码版本：移除左侧底部重复入口，默认通过 `https://dsh.nas.xbugs.site/_ignis/` 打开 `notes`，使用该站点现有登录。
 
-这是源码版本整理，**不表示任何生产 profile 已升级为 0.2.5**。默认地址是当前维护实例的部署地址，不会自动适配另一台 DSH；其他实例应显式设置 HTTPS 地址与 vault。
+0.2.7 是**已经发布并在运行**的版本：home 的两台 DSH 实例（`profiles/web`）装的都是 `@deelin221/dsh-obsidian-ignis@0.2.7`；本仓库在 0.2.6 源码之上只对齐了版本号，生成客户端字节与发布包一致（见下）。默认地址是当前维护实例的部署地址，不会自动适配另一台 DSH；其他实例应显式设置 HTTPS 地址与 vault。
 
 ## 部署前提
 
@@ -41,6 +41,30 @@ npm pack
 
 构建只拼接受控源码，不注入包版本，因此此版本的生成客户端应与整合时的生产客户端字节相同。`dist/` 是生成物，不入 Git，但必须出现在发布 tarball 中。发布或安装前先构建并验证包内容。
 
+## 已发布产物（0.2.7）
+
+本仓库发布到 GitHub Packages 的私有 scope 包由 `dsh-nas-stack/scripts/publish-fork.sh` 从本树打包，tarball 与本仓库不是同一棵树。逐文件比对 `@deelin221/dsh-obsidian-ignis@0.2.7` 的安装副本与「本树 + 该脚本」，差异只有发布期变换：
+
+| 发布包路径 | 来源 | 是否入库 |
+| --- | --- | --- |
+| `dist/client.js` | `node scripts/build.mjs` 产物（`.gitignore` 忽略 `dist/`） | 否，构建产物 |
+| `src/`、`scripts/`、`lib/index.mjs`、`cordis.patch.yml`、`icon.svg`、`LICENSE`、`README.md` | 本树原样 | 是 |
+| `client.js` | `dist/client.js` 外面包一层 `typeof window` guard（首行 `/* dsh-root-mirror:window-guard */`） | 否，发布期根镜像 |
+| `index.js` | `export * from './lib/index.mjs'` 根镜像 | 否，发布期根镜像 |
+| `dist/client.js` 第 3 行 | `id: 'dsh-obsidian-ignis'` → `id: '@deelin221/dsh-obsidian-ignis'`（+11 B），脚本只重打这一处注册 id | 否 |
+| `cordis.patch.yml` | 行 `id:` 保持扁平（YAML 里 scoped 值要引号，`id` 留扁平），只有 `name:` 改成 scope 名 | 是，扁平 |
+| `package.json` | name/version/publishConfig 重写，`scripts` 与 `@deepseek-ai/cordis` peer 删除，`react` peer 标 optional，`files`/`main`/`exports` 按 staging 重算 | 是，扁平 |
+
+复现方式（不发布）：
+
+```sh
+git archive HEAD | tar -x -C /tmp/ignis-src
+( cd /tmp/ignis-src && node scripts/build.mjs )   # sha256 c4bd2162ef0e13bb3414b98b37196c37a5d2504834ec9ac09af5b344cbfdb9a1
+publish-fork.sh /tmp/ignis-src @deelin221/dsh-obsidian-ignis 0.2.7 --dry-run --skip-build
+```
+
+对 0.2.7 已发布的安装副本做 `diff -r`：**16/16 文件完全相同**。构建产物 `dist/client.js` 的 sha256 `c4bd2162…` 与 `verification.json` 里 0.2.5 记录的 `sourceSha256` 一致，说明生成客户端没有随版本漂移。
+
 测试覆盖配置优先级、精确迁移与自定义值保护、HTTPS 和 sandbox 边界、深链保留、右栏注册/禁止重复 footer、挂载恢复、load/error/timeout 代次隔离、实际模板的保存/重置和存储异常。测试中的 `notes` 仅是字符串；Node 测试不连接 Vault、不读写笔记。
 
 额外的真实 Host/SDK 检查可设置 `DSH_TARGET_BOOT`（见测试文件规定格式）和 `DSH_SLOTS_MODULE`；未提供目标环境时相应测试明确 skip。Node 测试、SDK 契约检查和资源字节匹配均不替代真实登录、WebSocket、编辑保存的在线验收。安装前仍需核对目标 Host 的实际 `__DSH_BOOT__.entries` 与 manifest inject id。
@@ -49,7 +73,7 @@ npm pack
 
 ## 版本范围
 
-0.2.5 收录现部署客户端的同源默认、旧设置迁移、重复入口移除和提示文字，并更新源码验收。早期 0.2.3/0.2.4 修复 renderer/sidebar-right 依赖声明与 footer 槽位身份；footer 已按当前需求移除，右栏注册继续保留。
+0.2.7 只是把仓库版本号对齐到已发布并已部署的 `@deelin221/dsh-obsidian-ignis@0.2.7`（生成客户端与 0.2.6 源码完全相同，见上节）；0.2.6 补齐标准 DSH 插件清单字段、仓库链接与专用图标，0.2.5 收录现部署客户端的同源默认、旧设置迁移、重复入口移除和提示文字，并更新源码验收。早期 0.2.3/0.2.4 修复 renderer/sidebar-right 依赖声明与 footer 槽位身份；footer 已按当前需求移除，右栏注册继续保留。
 
 ### Modern Web Guidance
 
