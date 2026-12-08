@@ -1,0 +1,33 @@
+{
+  "version": "0.2.8",
+  "released": false,
+  "previousDeployed": "0.2.7",
+  "note": "0.2.8 把源码迁到 TypeScript、改用 esbuild 打包，并把默认入口改为同源推导（旧 NAS 默认纳入迁移）；生成客户端与 0.2.7 不再逐字节相同，发布前需在真实 Host 上重新验收右栏挂载、登录复用、深链与编辑保存。",
+  "tests": {
+    "total": 35,
+    "passed": 33,
+    "skipped": 2,
+    "skipReason": "DSH_TARGET_BOOT and DSH_SLOTS_MODULE not supplied"
+  },
+  "checks": [
+    "npm run typecheck",
+    "npm run build",
+    "npm test",
+    "npm run check",
+    "npm pack --dry-run"
+  ],
+  "toolchain": {
+    "node": "v24.22.3",
+    "typescript": "5.9.3",
+    "esbuild": "0.28.2",
+    "@types/react": "18.3.32"
+  },
+  "hashes": {
+    "src/url.ts": "8367da14a5e60ff259c36c0d7b6286a9aa3b64bd5d75151126746061c1b1f570",
+    "src/frame.ts": "bba1713e3ee9120701ddd483984801ee10270260cc38d94a197956028b95f29b",
+    "src/panel.ts": "33ec2e4a205f54eac05f5302f6c3206ea1015ac3260c84fb8441b15aeed02686",
+    "src/client.ts": "3161b3f39a8c95fb5dc48ad157f9677d067448143b015aa9974c9a2f45a1f117",
+    "src/client.css": "e1f90ee5bb0e108d73c024478ab8d0b30826ccb40e78b47403ee29307451aaa0",
+    "dist/client.js": "c28a9934a5ef831cb8c05556e915474db1ff7c940891a1f7404638638d59de61"
+  }
+}

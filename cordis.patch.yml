@@ -1,0 +1,9 @@
+# dsh-obsidian-ignis bundle patch.
+#
+# The candidate is a browser-only right-sidebar panel. It deliberately registers
+# no host route, no proxy and no server-side Ignis access. The embedded page is
+# the existing https://legacy-ignis.example/ entry, authenticated by its own
+# Ignis/Authelia browser session.
+- insert:
+    - id: dsh-obsidian-ignis
+      name: dsh-obsidian-ignis

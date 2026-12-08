@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Notes sidebar",
+    "description": "Obsidian notes panel in the right sidebar, reaching a self-hosted Obsidian/Ignis through a same-origin gateway, with explicit HTTPS overrides."
+  }
+}
