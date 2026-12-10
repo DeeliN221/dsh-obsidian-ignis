@@ -1,4 +1,6 @@
-# dsh-obsidian-ignis 0.2.8
+# dsh-obsidian-ignis 0.2.9
+
+打包前自动构建客户端，并支持 Cordis 4.2.0-alpha.3。
 
 
 ## 这是什么

@@ -1,6 +1,6 @@
 {
   "name": "dsh-obsidian-ignis",
-  "version": "0.2.8",
+  "version": "0.2.9",
   "private": false,
   "license": "MIT",
   "author": "zzl",
@@ -30,7 +30,7 @@
     "dsh": ">=0.2.2-rc.1 <0.3"
   },
   "peerDependencies": {
-    "@deepseek-ai/cordis": ">=4.0.1 <5",
+    "@deepseek-ai/cordis": ">=4.0.1 <5 || 4.2.0-alpha.3",
     "react": "^18.2.0"
   },
   "dsh": {
@@ -59,6 +59,14 @@
     "@types/react": "^18.3.0",
     "esbuild": "^0.28.2",
     "typescript": "^5.9.3"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/DeeliN221/dsh-obsidian-ignis.git"
+  },
+  "homepage": "https://github.com/DeeliN221/dsh-obsidian-ignis#readme",
+  "bugs": {
+    "url": "https://github.com/DeeliN221/dsh-obsidian-ignis/issues"
   },
   "keywords": [
     "deepseek-harness",
