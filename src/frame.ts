@@ -8,27 +8,32 @@
  */
 import { buildIgnisSource, firstValue, parseIgnisUrl, stringValue, vaultFromUrl } from './url.ts';
 
+interface BuildDefaults {
+  fallbackUrl?: string;
+  legacyObUrl?: string;
+  legacyNasUrl?: string;
+  legacyPrototypeVault?: string;
+}
+
+declare const __IGNIS_BUILD_DEFAULTS__: BuildDefaults;
+const buildDefaults = typeof __IGNIS_BUILD_DEFAULTS__ === 'undefined' ? {} : __IGNIS_BUILD_DEFAULTS__;
+
 /**
  * Fallback entry used only when the page origin is not an https DSH origin
  * (for example a local http:// dev page). Deployed instances embed `/_ignis/`
  * on their own origin instead; see sameOriginIgnisUrl().
  */
-export const DEFAULT_PUBLIC_URL = 'https://ignis.example/_ignis/';
+export const DEFAULT_PUBLIC_URL = buildDefaults.fallbackUrl ?? 'https://ignis.example/_ignis/';
 
 /** The default vault when the operator has not selected one. */
 export const DEFAULT_VAULT = 'notes';
 
 /** Exact historical defaults that must follow the current deployment. */
-const LEGACY_OB_URL = 'https://legacy-ignis.example/';
-const LEGACY_NAS_URL = 'https://legacy-dsh.example/_ignis/';
-const LEGACY_PROTOTYPE_VAULT = 'legacy-example-vault';
+const LEGACY_OB_URL = buildDefaults.legacyObUrl ?? 'https://legacy-ignis.example/';
+const LEGACY_NAS_URL = buildDefaults.legacyNasUrl ?? 'https://legacy-dsh.example/_ignis/';
+const LEGACY_PROTOTYPE_VAULT = buildDefaults.legacyPrototypeVault ?? 'legacy-example-vault';
 
-/**
- * Ignis is embedded same-origin: every DSH origin serves `/_ignis/` behind its
- * own gateway, and that gateway answers with `frame-ancestors 'self'`, so a
- * cross-origin frame would be refused. A plain-http page has no embeddable
- * https origin and falls back to DEFAULT_PUBLIC_URL.
- */
+/** The HTTPS DSH origin supplies the gateway entry; the deployment controls its authenticated iframe destination. */
 export function sameOriginIgnisUrl(origin: unknown): string {
   const raw = stringValue(origin);
   if (!/^https:\/\//i.test(raw)) return '';
@@ -64,11 +69,17 @@ export interface StoredConfig {
   vault?: unknown;
 }
 
+export interface MigrationConfig {
+  readonly origins: readonly string[];
+  readonly legacyUrls: readonly string[];
+}
+
 export interface ConfigSources {
   search?: string | URLSearchParams;
   origin?: unknown;
   runtime?: RuntimeConfig | null;
   stored?: StoredConfig | null;
+  migration?: MigrationConfig | null;
 }
 
 export interface IgnisConfig {
@@ -76,31 +87,74 @@ export interface IgnisConfig {
   vault: string;
 }
 
-/**
- * Read the panel's initial configuration from explicit, injectable sources.
- * The default entry is the current page's own `/_ignis/` gateway; only an
- * http page falls back to DEFAULT_PUBLIC_URL.
- */
-export function initialConfig({ search = '', origin = '', runtime = {}, stored = {} }: ConfigSources = {}): IgnisConfig {
+export interface SavedUrlMigration {
+  previousUrl: string;
+  url: string;
+}
+
+function httpsUrl(value: unknown): URL | undefined {
+  try {
+    const url = parseIgnisUrl(value);
+    return url.protocol === 'https:' ? url : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function matchesBase(url: URL, value: unknown): boolean {
+  const base = httpsUrl(value);
+  return !!base && !base.search && !base.hash && base.origin === url.origin && base.pathname === url.pathname;
+}
+
+/** Match only configured origins and saved bases with Ignis's vault/file deep links. */
+function migratedSavedUrl(origin: unknown, saved: string, migration: MigrationConfig | null | undefined): string | undefined {
+  if (!Array.isArray(migration?.origins) || !Array.isArray(migration?.legacyUrls)) return undefined;
+  const page = httpsUrl(origin);
+  if (!page || page.pathname !== '/' || page.search || page.hash || !migration.origins.some(base => matchesBase(page, base))) return undefined;
+  const old = httpsUrl(saved);
+  if (!old || !migration.legacyUrls.some(base => matchesBase(old, base))) return undefined;
+  if ([...old.searchParams.keys()].some(key => key !== 'vault' && key !== 'file')) return undefined;
+
+  const target = new URL('/_ignis/', page.origin);
+  target.search = old.search;
+  target.hash = old.hash;
+  return target.href === old.href ? undefined : target.href;
+}
+
+/** Resolve the initial selection and any deployment-configured update to the saved URL. */
+export function resolveInitialConfig({ search = '', origin = '', runtime = {}, stored = {}, migration }: ConfigSources = {}): {
+  config: IgnisConfig;
+  savedUrlMigration?: SavedUrlMigration;
+} {
   const params = typeof search === 'string' ? new URLSearchParams(search) : (search || new URLSearchParams());
   const fallback = sameOriginIgnisUrl(origin) || DEFAULT_PUBLIC_URL;
   const storedUrl = stringValue(stored && stored.url);
   const storedVault = stored && stored.vault;
-  // Migrate only the exact old shipped defaults; explicit/custom choices win.
+  const explicitUrl = firstValue(params.get('ignisUrl'), runtime && runtime.url);
+  // Keep the exact historical defaults and their existing vault migration.
   const movedUrl = storedUrl === LEGACY_OB_URL || storedUrl === LEGACY_NAS_URL;
   const movedVault = storedUrl === LEGACY_OB_URL && stringValue(storedVault) === LEGACY_PROTOTYPE_VAULT;
-  const savedUrl = movedUrl ? fallback : (storedUrl || undefined);
+  const migratedUrl = explicitUrl || movedUrl ? undefined : migratedSavedUrl(origin, storedUrl, migration);
+  const savedUrl = migratedUrl || (movedUrl ? fallback : storedUrl);
   const savedVault = movedVault ? DEFAULT_VAULT : storedVault;
-  const url = firstValue(params.get('ignisUrl'), runtime && runtime.url, savedUrl, fallback);
+  const url = firstValue(explicitUrl, savedUrl, fallback);
   return {
-    url,
-    vault: resolveVault({
-      queryVault: params.get('ignisVault'),
-      urlVault: vaultFromUrl(url),
-      runtimeVault: runtime && runtime.vault,
-      localVault: savedVault
-    })
+    config: {
+      url,
+      vault: resolveVault({
+        queryVault: params.get('ignisVault'),
+        urlVault: vaultFromUrl(url),
+        runtimeVault: runtime && runtime.vault,
+        localVault: savedVault
+      })
+    },
+    savedUrlMigration: migratedUrl ? { previousUrl: storedUrl, url: migratedUrl } : undefined
   };
+}
+
+/** Read the initial selection, using the current HTTPS page's gateway by default. */
+export function initialConfig(sources: ConfigSources = {}): IgnisConfig {
+  return resolveInitialConfig(sources).config;
 }
 
 export interface FrameSourceOptions {

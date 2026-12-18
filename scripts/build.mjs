@@ -10,6 +10,24 @@ const outputPath = resolve(root, 'dist/client.js');
 
 const style = await readFile(stylePath, 'utf8');
 
+// Private deployments can retain their exact previously shipped defaults.
+const deployDefaults = JSON.parse(process.env.DSH_IGNIS_BUILD_DEFAULTS || '{}');
+const defaultKeys = ['fallbackUrl', 'legacyObUrl', 'legacyNasUrl', 'legacyPrototypeVault'];
+if (!deployDefaults || typeof deployDefaults !== 'object' || Array.isArray(deployDefaults)) {
+  throw new Error('DSH_IGNIS_BUILD_DEFAULTS must be a JSON object');
+}
+for (const [key, value] of Object.entries(deployDefaults)) {
+  if (!defaultKeys.includes(key) || typeof value !== 'string' || !value.trim()) {
+    throw new Error('Invalid Ignis build default field');
+  }
+  if (key.endsWith('Url')) {
+    const url = URL.parse(value);
+    if (!url || url.protocol !== 'https:' || url.username || url.password || url.search || url.hash) {
+      throw new Error('Ignis build default URLs must be HTTPS bases');
+    }
+  }
+}
+
 const result = await build({
   absWorkingDir: root,
   entryPoints: [entry],
@@ -19,6 +37,7 @@ const result = await build({
   platform: 'browser',
   target: ['es2022'],
   external: ['react'],
+  define: { __IGNIS_BUILD_DEFAULTS__: JSON.stringify(deployDefaults) },
   charset: 'utf8',
   legalComments: 'none',
   logLevel: 'warning'

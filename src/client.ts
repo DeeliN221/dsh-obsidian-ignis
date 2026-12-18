@@ -8,9 +8,9 @@
  */
 import * as React from 'react';
 import { createPanelController } from './panel.ts';
-import { DEFAULT_VAULT, initialConfig } from './frame.ts';
+import { DEFAULT_VAULT, initialConfig, resolveInitialConfig } from './frame.ts';
 import { stringValue } from './url.ts';
-import type { IgnisConfig } from './frame.ts';
+import type { IgnisConfig, MigrationConfig, SavedUrlMigration, StoredConfig } from './frame.ts';
 import type { ConfigInput, PanelStatus } from './panel.ts';
 
 declare global {
@@ -29,9 +29,9 @@ const INJECT = ['slots'];
 type CreateElement = (type: unknown, props?: Record<string, unknown> | null, ...children: unknown[]) => React.ReactElement;
 const h = React.createElement as unknown as CreateElement;
 
-interface StoredConfig {
-  url?: unknown;
-  vault?: unknown;
+/** The browser receives the Host's volatile migration reference in apply(). */
+interface SyncedConfig {
+  migration?: { get: () => MigrationConfig | undefined };
 }
 
 interface PanelRegistration {
@@ -112,17 +112,21 @@ function statusText(status: PanelStatus): string {
   return '正在载入 Ignis…';
 }
 
-function ObsidianPanel(): React.ReactElement {
+function ObsidianPanel({ migration }: { migration?: MigrationConfig }): React.ReactElement {
   const controllerRef = React.useRef<ReturnType<typeof createPanelController> | null>(null);
+  const pendingMigration = React.useRef<SavedUrlMigration | undefined>(undefined);
   if (!controllerRef.current) {
+    const selection = resolveInitialConfig({
+      search: window.location.search,
+      origin: window.location.origin,
+      runtime: globalThis.__DSH_IGNIS_CONFIG__,
+      stored: readStoredConfig(),
+      migration
+    });
+    pendingMigration.current = selection.savedUrlMigration;
     controllerRef.current = createPanelController({
       document: window.document,
-      initial: initialConfig({
-        search: window.location.search,
-        origin: window.location.origin,
-        runtime: globalThis.__DSH_IGNIS_CONFIG__,
-        stored: readStoredConfig()
-      }),
+      initial: selection.config,
       defaults: initialConfig({ search: '', origin: window.location.origin, runtime: {}, stored: {} })
     });
   }
@@ -134,6 +138,15 @@ function ObsidianPanel(): React.ReactElement {
   const [formError, setFormError] = React.useState('');
 
   React.useEffect(() => {
+    const update = pendingMigration.current;
+    pendingMigration.current = undefined;
+    if (update) {
+      const stored = readStoredConfig();
+      // Another tab may have saved a new URL while the panel was mounting.
+      if (stringValue(stored.url) === update.previousUrl) {
+        saveStoredConfig({ ...stored, url: update.url });
+      }
+    }
     controller.mount(containerRef.current);
     return () => controller.dispose();
   }, []);
@@ -249,7 +262,7 @@ export const name = PACKAGE_ID;
 
 export const inject = INJECT;
 
-export function apply(ctx: DshPanelContext): void {
+export function apply(ctx: DshPanelContext, config?: SyncedConfig): void {
   ctx.inject(['sidebarRightTabs'], (inner) => {
     inner.effect(() => {
       inner.sidebarRightTabs.register({
@@ -270,5 +283,5 @@ export function apply(ctx: DshPanelContext): void {
   ctx.slots.inject('sidebar.right.pane.tab', () => ctx.slots.register({
     name: 'sidebar.right.pane.tab',
     key: TAB_ID
-  }, ObsidianPanel));
+  }, () => h(ObsidianPanel, { migration: config?.migration?.get?.() })));
 }

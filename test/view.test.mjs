@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { Config } from '../lib/index.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const clientSource = await readFile(resolve(root, 'dist/client.js'), 'utf8');
@@ -155,6 +156,7 @@ function createFakeReact() {
     effects = [];
     dirty = false;
     tree = Panel();
+    while (tree && typeof tree.type === 'function') tree = tree.type(tree.props);
     for (const effect of effects) {
       const previous = mounted.get(effect.index);
       if (previous !== undefined) {
@@ -182,7 +184,7 @@ function createFakeReact() {
   return { React, initial, flush, getTree: () => tree };
 }
 
-function createViewHarness(storage, search = '', origin) {
+function createViewHarness(storage, search = '', origin, config, runtime = {}) {
   return withFakeTimers(() => {
     const fakeDocument = { createElement: (tagName) => new FakeElement(tagName) };
     let factory = null;
@@ -192,7 +194,7 @@ function createViewHarness(storage, search = '', origin) {
       localStorage: storage,
       __ModuleLoader__: { load: (entry) => { factory = entry.factory; } }
     };
-    const fakeGlobal = { __DSH_IGNIS_CONFIG__: {} };
+    const fakeGlobal = { __DSH_IGNIS_CONFIG__: runtime };
     new Function('window', 'globalThis', clientSource)(fakeWindow, fakeGlobal);
     if (!factory) throw new Error('client module factory was not captured');
     const react = createFakeReact();
@@ -222,7 +224,7 @@ function createViewHarness(storage, search = '', origin) {
       },
       get() { return { openTab() {} }; }
     };
-    plugin.apply(ctx);
+    plugin.apply(ctx, config);
     if (!Panel) throw new Error('rightbar panel was not registered');
     react.initial(Panel);
     const tree = react.getTree();
@@ -360,6 +362,43 @@ test('A: the actual template still navigates when storage setItem throws', () =>
   assert.equal(url.searchParams.get('vault'), 'restricted');
   assert.equal(url.searchParams.get('file'), 'Projects/Probe.md');
   assert.equal(storage.map.size, 0);
+});
+
+test('the built client migrates stored URLs through Host-synced Config without saving transient vault overrides', () => {
+  const origin = 'https://device.example.test';
+  const oldRoot = 'https://old-device.example.test:8443/';
+  const config = Config({ migration: { origins: [origin], legacyUrls: [oldRoot] } });
+  const stored = { url: oldRoot + '?file=Projects%2FProbe.md#anchor', vault: 'saved' };
+  const storage = createStorage();
+  storage.map.set(STORAGE_KEY, JSON.stringify(stored));
+  const harness = createViewHarness(storage, '?ignisVault=explicit', origin, config);
+  const url = frameUrl(harness);
+  assert.equal(url.origin, origin);
+  assert.equal(url.pathname, '/_ignis/');
+  assert.equal(url.searchParams.get('file'), 'Projects/Probe.md');
+  assert.equal(url.searchParams.get('vault'), 'explicit');
+  assert.equal(url.hash, '#anchor');
+  assert.deepEqual(JSON.parse(storage.map.get(STORAGE_KEY)), {
+    url: origin + '/_ignis/?file=Projects%2FProbe.md#anchor', vault: 'saved'
+  });
+});
+
+test('the built client keeps an explicit URL and saved settings on unlisted page origins', () => {
+  const origin = 'https://device.example.test';
+  const oldRoot = 'https://old-device.example.test:8443/';
+  const config = Config({ migration: { origins: [origin], legacyUrls: [oldRoot] } });
+  const stored = { url: oldRoot, vault: 'saved' };
+  for (const [pageOrigin, search, runtime] of [
+    ['https://private-device.example.test', '', {}],
+    [origin, '?ignisUrl=' + encodeURIComponent(oldRoot), {}],
+    [origin, '', { url: oldRoot }]
+  ]) {
+    const storage = createStorage();
+    storage.map.set(STORAGE_KEY, JSON.stringify(stored));
+    const harness = createViewHarness(storage, search, pageOrigin, config, runtime);
+    assert.equal(frameUrl(harness).origin, new URL(oldRoot).origin);
+    assert.deepEqual(JSON.parse(storage.map.get(STORAGE_KEY)), stored);
+  }
 });
 
 test('B: the actual template only reports loaded after the iframe load event', () => {

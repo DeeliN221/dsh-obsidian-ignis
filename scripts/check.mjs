@@ -7,7 +7,7 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (path) => readFile(resolve(root, path), 'utf8');
 const manifest = JSON.parse(await read('package.json'));
 
-if (manifest.version !== '0.2.9') throw new Error('release version must be 0.2.9');
+if (manifest.version !== '0.2.10') throw new Error('release version must be 0.2.10');
 if (manifest.dsh?.manifestVersion !== 1) throw new Error('manifestVersion must be 1');
 if (manifest.dsh?.client?.platform !== 'web') throw new Error('dsh.client.platform must be web');
 if (manifest.exports?.['./client'] !== './dist/client.js') throw new Error('exports ./client must point at dist/client.js');
@@ -46,7 +46,7 @@ const patchBody = patch.split('\n').filter((line) => !line.trim().startsWith('#'
 if (/\b(mode|upstream|proxy)\s*:/i.test(patchBody)) throw new Error('bundle patch must not configure a proxy');
 
 const host = await read('lib/index.mjs');
-if (/node:http|node:net|createProxy|webServer|connection/.test(host)) throw new Error('host half must stay empty');
+if (/node:http|node:net|createProxy|webServer|connection/.test(host)) throw new Error('host half must not register network behavior');
 if (!/export\s+const\s+name/.test(host)) throw new Error('host half must export name');
 
 for (const file of ['lib/index.mjs', 'src/client.ts', 'src/frame.ts', 'src/panel.ts', 'src/url.ts', 'scripts/build.mjs']) {
@@ -108,4 +108,4 @@ const url = await read('src/url.ts');
 if (!url.includes('buildIgnisSource') || !url.includes('vaultFromUrl')) throw new Error('url helpers must preserve deep-link URL data');
 
 await access(resolve(root, 'dist/client.js'));
-console.log('check: manifest, client-only patch, empty host, TS-only src, rightbar tab, controller, and client bundle OK');
+console.log('check: manifest, client-only patch, host configuration, TS-only src, rightbar tab, controller, and client bundle OK');
