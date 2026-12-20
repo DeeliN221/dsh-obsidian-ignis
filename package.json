@@ -2,7 +2,7 @@
   "name": "dsh-obsidian-ignis",
   "version": "0.2.10",
   "private": false,
-  "license": "MIT",
+  "license": "SEE LICENSE IN LICENSE",
   "author": "zzl",
   "type": "module",
   "description": "DSH right-sidebar Obsidian/Ignis panel with an externally managed authenticated same-origin gateway and explicit HTTPS overrides.",

@@ -111,7 +111,7 @@ DSH_IGNIS_BUILD_DEFAULTS='{"fallbackUrl":"https://home.example.test/_ignis/","le
 
 本私有仓库保留原始的原生 Git 历史。生产安装独立于本仓库；本仓库不部署、不改策略、不发布 npm 包。迁移时的源码提交为 `3deedf35f3c1663ec694efe2320a21021a90b259`。
 
-原始 DSH/Ignis 集成由 ZZL 完成，MIT 许可以原包声明为准（见 `LICENSE`）。没有需要声明的外部上游 fork。0.2.5 源码包含当前已部署的客户端修正，已部署包的元数据仍是 0.2.4；0.2.7 之后源代码与本仓库对齐。
+ZZL 原创的 DSH/Ignis 集成采用 [MITNC-1.0](LICENSE)。第三方组件沿用各自的许可证。没有需要声明的外部上游 fork。0.2.5 源码包含当前已部署的客户端修正，已部署包的元数据仍是 0.2.4；0.2.7 之后源代码与本仓库对齐。
 
 ### Modern Web Guidance
 
