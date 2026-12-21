@@ -7,6 +7,14 @@ import { fileURLToPath } from 'node:url';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (path) => readFile(resolve(root, path), 'utf8');
 
+test('the panel supports the DSH RC4 browser runtime alongside RC2', async () => {
+  const manifest = JSON.parse(await read('package.json'));
+  const releases = manifest.engines.dsh.split(' || ');
+  assert.ok(releases.includes('0.3.0-rc.2'));
+  assert.ok(releases.includes('0.3.0-rc.4'));
+  assert.ok(manifest.peerDependencies.react.split(' || ').includes('19.3.1'));
+});
+
 test('R0: the panel registers in the real right sidebar, not the main workspace', async () => {
   const sources = [await read('src/client.ts'), await read('dist/client.js')];
   for (const source of sources) {
